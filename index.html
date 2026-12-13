@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WWE Stage & Titantron Simulator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Oswald for Wrestling Broadcast Feel -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #09090b;
+            color: #f4f4f5;
+            overflow-x: hidden;
+        }
+        .font-broadcast {
+            font-family: 'Oswald', sans-serif;
+            letter-spacing: 0.05em;
+        }
+        /* Arena lighting & floor perspective */
+        .arena-stage-container {
+            background: radial-gradient(circle at 50% 25%, #1e1b4b 0%, #09090b 75%);
+            box-shadow: inset 0 0 90px rgba(0,0,0,0.95);
+            position: relative;
+            overflow: hidden;
+            perspective: 1100px;
+        }
+        .arena-floor {
+            background: linear-gradient(180deg, rgba(15,23,42,0.95) 0%, rgba(2,6,23,1) 100%);
+            border-top: 2px solid rgba(255,255,255,0.15);
+            box-shadow: 0 -15px 40px rgba(59, 130, 246, 0.2);
+        }
+        /* Steel Truss Scaffolding */
+        .truss-beam-horizontal {
+            background-image: repeating-linear-gradient(
+                45deg,
+                rgba(63, 63, 70, 0.65) 0px,
+                rgba(63, 63, 70, 0.65) 3px,
+                transparent 3px,
+                transparent 12px
+            ), repeating-linear-gradient(
+                -45deg,
+                rgba(63, 63, 70, 0.65) 0px,
+                rgba(63, 63, 70, 0.65) 3px,
+                transparent 3px,
+                transparent 12px
+            );
+            border-top: 3px solid #52525b;
+            border-bottom: 3px solid #3f3f46;
+        }
+        .truss-pillar-vertical {
+            background-image: repeating-linear-gradient(
+                45deg,
+                rgba(39, 39, 42, 0.75) 0px,
+                rgba(39, 39, 42, 0.75) 2px,
+                transparent 2px,
+                transparent 10px
+            ), repeating-linear-gradient(
+                -45deg,
+                rgba(39, 39, 42, 0.75) 0px,
+                rgba(39, 39, 42, 0.75) 2px,
+                transparent 2px,
+                transparent 10px
+            );
+            border-left: 2px solid #3f3f46;
+            border-right: 2px solid #3f3f46;
+        }
+        /* Screen Styling & 3D Depth */
+        .led-screen {
+            background-color: #000;
+            border: 3px solid #27272a;
+            box-shadow: 0 18px 35px rgba(0, 0, 0, 0.9), inset 0 0 12px rgba(255,255,255,0.08);
+            overflow: hidden;
+            position: absolute;
+            transition: box-shadow 0.3s ease, border-color 0.2s ease, transform 0.3s ease;
+            transform-style: preserve-3d;
+        }
+        .led-screen::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.07) 0%, transparent 45%, rgba(0,0,0,0.25) 100%);
+            pointer-events: none;
+            z-index: 20;
+        }
+        .led-screen.titantron-glow {
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.95), 0 0 45px rgba(220, 38, 38, 0.35), 0 0 12px rgba(255,255,255,0.12);
+            border-color: #52525b;
+        }
+        .led-screen.minitron-glow {
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.9), 0 0 25px rgba(59, 130, 246, 0.3);
+            border-color: #3f3f46;
+        }
+        /* Strobe Light Rig & Animations */
+        .strobe-pod {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #ffffff 10%, var(--strobe-color, #ef4444) 60%, transparent 100%);
+            box-shadow: 0 0 12px var(--strobe-color, #ef4444);
+            opacity: 0.25;
+            transition: opacity 0.15s ease;
+        }
+        .strobe-beam {
+            position: absolute;
+            top: 4%;
+            width: 110px;
+            height: 95%;
+            background: linear-gradient(180deg, var(--strobe-color, #ef4444) 0%, transparent 75%);
+            opacity: 0;
+            pointer-events: none;
+            transform-origin: top center;
+            filter: blur(8px);
+        }
+        @keyframes strobeFlashEven {
+            0%, 49% { opacity: 0.85; transform: scale(1.25); }
+            50%, 100% { opacity: 0.08; transform: scale(0.95); }
+        }
+        @keyframes strobeFlashOdd {
+            0%, 49% { opacity: 0.08; transform: scale(0.95); }
+            50%, 100% { opacity: 0.85; transform: scale(1.25); }
+        }
+        @keyframes beamSweepLeft {
+            0% { transform: rotate(12deg) scaleX(0.9); opacity: 0.28; }
+            50% { transform: rotate(28deg) scaleX(1.3); opacity: 0.55; }
+            100% { transform: rotate(12deg) scaleX(0.9); opacity: 0.28; }
+        }
+        @keyframes beamSweepRight {
+            0% { transform: rotate(-12deg) scaleX(0.9); opacity: 0.28; }
+            50% { transform: rotate(-28deg) scaleX(1.3); opacity: 0.55; }
+            100% { transform: rotate(-12deg) scaleX(0.9); opacity: 0.28; }
+        }
+        .strobing-active .strobe-pod.even {
+            animation: strobeFlashEven 0.22s infinite;
+        }
+        .strobing-active .strobe-pod.odd {
+            animation: strobeFlashOdd 0.22s infinite;
+        }
+        .strobing-active .strobe-beam.left-beam {
+            animation: beamSweepLeft 1.4s infinite ease-in-out, strobeFlashEven 0.28s infinite;
+        }
+        .strobing-active .strobe-beam.right-beam {
+            animation: beamSweepRight 1.4s infinite ease-in-out, strobeFlashOdd 0.28s infinite;
+        }
+        /* Arena Crowd Silhouettes */
+        @keyframes crowdCheer {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+        }
+        .crowd-cheering {
+            animation: crowdCheer 0.65s infinite ease-in-out;
+        }
+        /* Custom Builder Selection & Dragging */
+        .builder-mode .led-screen {
+            cursor: move;
+            border: 2px dashed #eab308;
+        }
+        .builder-mode .led-screen.selected-screen {
+            border: 2px solid #22c55e;
+            box-shadow: 0 0 20px rgba(34, 197, 94, 0.5);
+            z-index: 40 !important;
+        }
+        /* Resize Handle */
+        .resize-handle {
+            display: none;
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            width: 18px;
+            height: 18px;
+            background: #22c55e;
+            cursor: nwse-resize;
+            z-index: 50;
+            border-top-left-radius: 4px;
+        }
+        .builder-mode .led-screen.selected-screen .resize-handle {
+            display: block;
+        }
+        /* Iframe container inside screens so clicks don't get swallowed during drag */
+        .screen-iframe-wrapper {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            pointer-events: auto;
+        }
+        .builder-mode .screen-iframe-wrapper {
+            pointer-events: none;
+        }
+        .screen-iframe-wrapper iframe {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border: none;
+        }
+        /* Spotlight Beams */
+        .spotlight-beam {
+            position: absolute;
+            top: -10%;
+            width: 140px;
+            height: 120%;
+            background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0) 80%);
+            pointer-events: none;
+            transform-origin: top center;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #18181b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3f3f46;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #52525b;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Top Navigation & Media Control Bar -->
+    <header class="bg-zinc-900 border-b border-zinc-800 sticky top-0 z-50 shadow-xl">
+        <div class="max-w-7xl mx-auto px-4 py-3">
+            <!-- Top Row: Title & Mode Switch -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-zinc-800">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-red-600 to-red-900 flex items-center justify-center shadow-lg shadow-red-900/40">
+                        <i class="fa-solid fa-tv text-white text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-broadcast text-xl sm:text-2xl tracking-wider text-white uppercase leading-none">
+                            Titantron <span class="text-red-500">Stage Studio</span>
+                        </h1>
+                        <p class="text-xs text-zinc-400">Multi-Screen Entrance & Stage Designer</p>
+                    </div>
+                </div>
+
+                <!-- Mode Toggle & Master Play Controls -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btn-mode-showcase" onclick="setMode('showcase')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-red-600 text-white shadow transition flex items-center gap-2">
+                        <i class="fa-solid fa-masks-theater"></i> Stage Presets (10)
+                    </button>
+                    <button id="btn-mode-builder" onclick="setMode('builder')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition flex items-center gap-2">
+                        <i class="fa-solid fa-pen-ruler"></i> Custom Stage Builder
+                    </button>
+                </div>
+            </div>
+
+            <!-- Second Row: YouTube Video Link Inputs & Master Play All -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-3 items-end">
+                <!-- Titantron Link Input (Audio Source) -->
+                <div class="lg:col-span-4">
+                    <label class="block text-xs font-semibold text-red-400 uppercase tracking-wider mb-1">
+                        <i class="fa-solid fa-volume-high mr-1"></i> Titantron YouTube URL (Main Audio)
+                    </label>
+                    <div class="flex gap-1.5">
+                        <input type="text" id="input-titantron-url" placeholder="Paste YouTube link (e.g., Entrance Theme)..." 
+                            value="https://www.youtube.com/watch?v=5215d39_M58"
+                            class="w-full bg-zinc-950 border border-zinc-700 focus:border-red-500 rounded-lg px-3 py-2 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- Minitron Link Input (Muted Visual Loop) -->
+                <div class="lg:col-span-4">
+                    <label class="block text-xs font-semibold text-blue-400 uppercase tracking-wider mb-1">
+                        <i class="fa-solid fa-volume-xmark mr-1"></i> Minitron / Ribbon URL (Muted)
+                    </label>
+                    <div class="flex gap-1.5">
+                        <input type="text" id="input-minitron-url" placeholder="Paste YouTube link (e.g., Motion Graphics)..." 
+                            value="https://www.youtube.com/watch?v=LXb3EKWsInQ"
+                            class="w-full bg-zinc-950 border border-zinc-700 focus:border-blue-500 rounded-lg px-3 py-2 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- Master Action Buttons -->
+                <div class="lg:col-span-4 flex flex-wrap sm:flex-nowrap gap-2">
+                    <button onclick="loadAndPlayAll()" class="flex-1 bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-500 hover:to-green-500 text-white font-bold py-2 px-4 rounded-lg text-xs sm:text-sm shadow-lg shadow-emerald-900/30 transition flex items-center justify-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-play"></i> PLAY ALL (SYNC)
+                    </button>
+                    <button onclick="pauseAllVideos()" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 font-semibold py-2 px-3 rounded-lg text-xs sm:text-sm transition flex items-center justify-center gap-1.5" title="Pause All Screens">
+                        <i class="fa-solid fa-pause"></i> Pause
+                    </button>
+                    <button onclick="restartAllVideos()" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 font-semibold py-2 px-3 rounded-lg text-xs sm:text-sm transition flex items-center justify-center gap-1.5" title="Restart From 0:00">
+                        <i class="fa-solid fa-rotate-left"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Status Notification Banner (Replaces alert) -->
+    <div id="toast-banner" class="hidden fixed bottom-5 right-5 z-50 bg-zinc-900 border border-zinc-700 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-sm transition-all duration-300">
+        <i id="toast-icon" class="fa-solid fa-circle-info text-blue-400"></i>
+        <span id="toast-message">Ready</span>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 flex flex-col max-w-7xl w-full mx-auto px-4 py-4 gap-4">
+
+        <!-- Stage Preset Selector Bar (Visible in Showcase Mode) -->
+        <section id="preset-selector-panel" class="bg-zinc-900/80 border border-zinc-800 rounded-xl p-3">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                    <i class="fa-solid fa-layer-group text-red-500 mr-1.5"></i> Select Arena Stage Design (10 Presets)
+                </span>
+                <span id="active-stage-desc" class="text-xs text-zinc-400 hidden sm:inline">Classic Attitude Era inspired setup with towering main screen and lower apron trons.</span>
+            </div>
+            <div id="preset-buttons-grid" class="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2">
+                <!-- Populated dynamically via JS -->
+            </div>
+        </section>
+
+        <!-- Custom Stage Builder Toolbar (Visible in Builder Mode) -->
+        <section id="builder-toolbar-panel" class="hidden bg-zinc-900 border border-amber-500/40 rounded-xl p-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-amber-400 mr-1">
+                        <i class="fa-solid fa-plus-circle mr-1"></i> Add Screen:
+                    </span>
+                    <button onclick="addCustomScreen('titantron')" class="px-3 py-1.5 bg-red-600/20 hover:bg-red-600/40 border border-red-500/50 text-red-200 rounded-lg text-xs font-semibold transition">
+                        + Titantron (Audio)
+                    </button>
+                    <button onclick="addCustomScreen('minitron')" class="px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/40 border border-blue-500/50 text-blue-200 rounded-lg text-xs font-semibold transition">
+                        + Minitron (Muted)
+                    </button>
+                    <button onclick="addCustomScreen('ribbon')" class="px-3 py-1.5 bg-purple-600/20 hover:bg-purple-600/40 border border-purple-500/50 text-purple-200 rounded-lg text-xs font-semibold transition">
+                        + LED Ribbon / Header
+                    </button>
+                    <button onclick="addCustomScreen('pillar')" class="px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/50 text-emerald-200 rounded-lg text-xs font-semibold transition">
+                        + Side Pillar Tron
+                    </button>
+                </div>
+
+                <!-- Selected Screen Actions -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="cloneCurrentStageToBuilder()" class="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 rounded-lg text-xs font-medium transition" title="Import current preset screens into builder">
+                        <i class="fa-solid fa-copy mr-1"></i> Copy Preset to Edit
+                    </button>
+                    <button onclick="deleteSelectedScreen()" id="btn-delete-screen" disabled class="px-3 py-1.5 bg-rose-950/60 text-rose-400 border border-rose-800/50 rounded-lg text-xs font-medium opacity-50 cursor-not-allowed transition">
+                        <i class="fa-solid fa-trash mr-1"></i> Remove Selected
+                    </button>
+                    <button onclick="clearCustomStage()" class="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg text-xs font-medium transition">
+                        Clear All
+                    </button>
+                </div>
+            </div>
+
+            <!-- Fine-tune dimensions for selected screen -->
+            <div id="selected-screen-inspector" class="hidden mt-3 pt-3 border-t border-zinc-800 flex flex-wrap items-center gap-4 text-xs">
+                <span class="font-semibold text-emerald-400"><i class="fa-solid fa-sliders mr-1"></i> Selected Screen Properties:</span>
+                <label class="flex items-center gap-1.5 text-zinc-300">
+                    Feed Type:
+                    <select id="prop-feed-type" onchange="updateSelectedScreenProp('role', this.value)" class="bg-zinc-950 border border-zinc-700 rounded px-2 py-1 text-white">
+                        <option value="titantron">Titantron (Main Audio)</option>
+                        <option value="minitron">Minitron (Muted Video)</option>
+                    </select>
+                </label>
+                <label class="flex items-center gap-1.5 text-zinc-300">
+                    Width (%):
+                    <input type="number" id="prop-width" min="5" max="98" onchange="updateSelectedScreenProp('w', Number(this.value))" class="w-16 bg-zinc-950 border border-zinc-700 rounded px-2 py-1 text-white">
+                </label>
+                <label class="flex items-center gap-1.5 text-zinc-300">
+                    Height (%):
+                    <input type="number" id="prop-height" min="5" max="90" onchange="updateSelectedScreenProp('h', Number(this.value))" class="w-16 bg-zinc-950 border border-zinc-700 rounded px-2 py-1 text-white">
+                </label>
+                <label class="flex items-center gap-1.5 text-zinc-300">
+                    Shape:
+                    <select id="prop-shape" onchange="updateSelectedScreenProp('shape', this.value)" class="bg-zinc-950 border border-zinc-700 rounded px-2 py-1 text-white">
+                        <option value="rect">Rectangle</option>
+                        <option value="oval">Oval / Rounded</option>
+                        <option value="slant-left">Angled Left</option>
+                        <option value="slant-right">Angled Right</option>
+                    </select>
+                </label>
+                <span class="text-zinc-500 italic ml-auto">Tip: Drag screens directly on the stage or pull the green bottom-right corner to resize!</span>
+            </div>
+        </section>
+
+        <!-- Main Arena Stage Viewport -->
+        <section class="relative w-full rounded-2xl border border-zinc-800 shadow-2xl overflow-hidden bg-black">
+            <!-- Arena Header Overlay -->
+            <div class="absolute top-3 left-4 z-30 flex items-center gap-2 pointer-events-none">
+                <span id="stage-badge-title" class="px-3 py-1 rounded-full bg-black/75 backdrop-blur-md border border-zinc-700 text-xs font-broadcast tracking-wider text-white uppercase">
+                    1. Classic Titan
+                </span>
+                <span id="builder-badge" class="hidden px-3 py-1 rounded-full bg-amber-500/20 backdrop-blur-md border border-amber-500 text-xs font-bold text-amber-300 uppercase">
+                    Builder Mode Active
+                </span>
+            </div>
+
+            <!-- Strobe Color Picker, Strobe Toggle & Fullscreen Controls -->
+            <div class="absolute top-3 right-4 z-30 flex flex-wrap items-center gap-2">
+                <!-- Strobe Color Selector -->
+                <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/80 backdrop-blur-md border border-zinc-700 text-xs">
+                    <span class="text-zinc-400 font-semibold hidden sm:inline">Strobe Color:</span>
+                    <button onclick="setStrobeColor('#ef4444')" class="w-4 h-4 rounded-full bg-red-500 border border-white/50 hover:scale-110 transition" title="Raw Red"></button>
+                    <button onclick="setStrobeColor('#3b82f6')" class="w-4 h-4 rounded-full bg-blue-500 border border-white/50 hover:scale-110 transition" title="SmackDown Blue"></button>
+                    <button onclick="setStrobeColor('#eab308')" class="w-4 h-4 rounded-full bg-yellow-400 border border-white/50 hover:scale-110 transition" title="NXT / Championship Gold"></button>
+                    <button onclick="setStrobeColor('#a855f7')" class="w-4 h-4 rounded-full bg-purple-500 border border-white/50 hover:scale-110 transition" title="Judgment Day Purple"></button>
+                    <button onclick="setStrobeColor('#10b981')" class="w-4 h-4 rounded-full bg-emerald-500 border border-white/50 hover:scale-110 transition" title="DX Neon Green"></button>
+                    <button onclick="setStrobeColor('#ffffff')" class="w-4 h-4 rounded-full bg-white border border-zinc-400 hover:scale-110 transition" title="WrestleMania White"></button>
+                    <input type="color" id="custom-strobe-picker" value="#ef4444" onchange="setStrobeColor(this.value)" class="w-5 h-5 bg-transparent border-0 cursor-pointer" title="Custom Strobe Color">
+                </div>
+
+                <button id="btn-toggle-strobes" onclick="toggleManualStrobes()" class="px-2.5 py-1.5 rounded-lg bg-black/80 hover:bg-zinc-800 backdrop-blur-md border border-zinc-700 text-xs text-zinc-300 transition flex items-center gap-1.5" title="Test / Toggle Strobe Lights">
+                    <i class="fa-solid fa-bolt text-yellow-400"></i> <span id="strobe-status-text">Strobes: Auto</span>
+                </button>
+                <button onclick="toggleFullscreenStage()" class="px-2.5 py-1.5 rounded-lg bg-black/80 hover:bg-zinc-800 backdrop-blur-md border border-zinc-700 text-xs text-zinc-300 transition" title="Fullscreen Stage">
+                    <i class="fa-solid fa-expand"></i>
+                </button>
+            </div>
+
+            <!-- 16:9 Responsive Stage Canvas -->
+            <div id="arena-viewport" style="--strobe-color: #ef4444;" class="arena-stage-container w-full aspect-video min-h-[360px] sm:min-h-[500px] lg:min-h-[600px] select-none">
+                
+                <!-- Atmospheric Arena Fog & Backlight Glow -->
+                <div id="arena-backlight-glow" class="absolute inset-0 pointer-events-none opacity-30 transition-colors duration-500" style="background: radial-gradient(circle at 50% 35%, var(--strobe-color), transparent 65%);"></div>
+
+                <!-- Strobe Light Beams Behind the Stage -->
+                <div id="arena-spotlights" class="inset-0 pointer-events-none z-0">
+                    <div class="spotlight-beam" style="left: 14%; transform: rotate(18deg);"></div>
+                    <div class="spotlight-beam" style="left: 34%; transform: rotate(6deg);"></div>
+                    <div class="spotlight-beam" style="right: 34%; transform: rotate(-6deg);"></div>
+                    <div class="spotlight-beam" style="right: 14%; transform: rotate(-18deg);"></div>
+
+                    <!-- Dynamic Strobe Beams -->
+                    <div class="strobe-beam left-beam" style="left: 8%;"></div>
+                    <div class="strobe-beam left-beam" style="left: 22%;"></div>
+                    <div class="strobe-beam right-beam" style="right: 22%;"></div>
+                    <div class="strobe-beam right-beam" style="right: 8%;"></div>
+                </div>
+
+                <!-- Structural Steel Scaffolding Pillars (Adds Realistic Arena Depth) -->
+                <div class="truss-pillar-vertical absolute top-6 bottom-[14%] left-[4%] w-4 sm:w-6 opacity-55 pointer-events-none z-0"></div>
+                <div class="truss-pillar-vertical absolute top-6 bottom-[14%] right-[4%] w-4 sm:w-6 opacity-55 pointer-events-none z-0"></div>
+
+                <!-- Overhead Truss Rigging & Strobe Light Bar -->
+                <div class="truss-beam-horizontal absolute top-0 left-0 right-0 h-7 z-20 pointer-events-none flex justify-around items-center px-6 sm:px-14">
+                    <div class="strobe-pod even"></div>
+                    <div class="strobe-pod odd"></div>
+                    <div class="strobe-pod even"></div>
+                    <div class="strobe-pod odd"></div>
+                    <div class="strobe-pod even"></div>
+                    <div class="strobe-pod odd"></div>
+                    <div class="strobe-pod even"></div>
+                    <div class="strobe-pod odd"></div>
+                    <div class="strobe-pod even"></div>
+                    <div class="strobe-pod odd"></div>
+                </div>
+
+                <!-- Dynamic LED Screens Container -->
+                <div id="screens-layer" class="absolute inset-0 z-10">
+                    <!-- Screens get injected here -->
+                </div>
+
+                <!-- Arena Crowd Silhouettes (Left & Right Bleachers Flanking the Stage) -->
+                <div id="arena-crowd-left" class="absolute bottom-[11%] left-0 w-[33%] sm:w-[35%] h-[22%] z-20 pointer-events-none overflow-hidden flex items-end">
+                    <svg viewBox="0 0 400 120" preserveAspectRatio="none" class="w-full h-full opacity-95">
+                        <!-- Back Tier Crowd -->
+                        <path d="M0,120 L0,55 Q15,40 30,55 Q45,35 60,52 Q75,38 90,54 Q110,32 125,52 Q140,42 155,56 Q175,38 190,55 Q210,44 225,60 Q245,45 260,62 Q280,50 295,68 L310,120 Z" fill="#18181b"/>
+                        <!-- Front Tier Crowd with Raised Hands & Signs -->
+                        <path d="M0,120 L0,75 Q12,60 22,74 L26,45 L33,45 L35,72 Q50,58 65,75 Q80,62 95,78 L100,48 L108,48 L110,76 Q128,60 142,76 Q160,64 175,80 L182,52 L190,52 L192,80 Q210,66 225,82 Q245,70 265,86 Q285,74 305,90 L325,120 Z" fill="#09090b"/>
+                        <!-- Fan Signs & Phone Lights -->
+                        <rect x="42" y="34" width="26" height="16" rx="2" fill="#27272a" stroke="#52525b" stroke-width="1" transform="rotate(-6 42 34)"/>
+                        <rect x="135" y="38" width="24" height="15" rx="2" fill="#27272a" stroke="#52525b" stroke-width="1" transform="rotate(5 135 38)"/>
+                        <circle cx="72" cy="54" r="2" fill="#fef08a" opacity="0.8"/>
+                        <circle cx="158" cy="58" r="2" fill="#93c5fd" opacity="0.8"/>
+                        <circle cx="215" cy="64" r="2" fill="#ffffff" opacity="0.8"/>
+                    </svg>
+                </div>
+
+                <div id="arena-crowd-right" class="absolute bottom-[11%] right-0 w-[33%] sm:w-[35%] h-[22%] z-20 pointer-events-none overflow-hidden flex items-end">
+                    <svg viewBox="0 0 400 120" preserveAspectRatio="none" class="w-full h-full opacity-95 transform -scale-x-100">
+                        <!-- Back Tier Crowd -->
+                        <path d="M0,120 L0,55 Q15,40 30,55 Q45,35 60,52 Q75,38 90,54 Q110,32 125,52 Q140,42 155,56 Q175,38 190,55 Q210,44 225,60 Q245,45 260,62 Q280,50 295,68 L310,120 Z" fill="#18181b"/>
+                        <!-- Front Tier Crowd with Raised Hands & Signs -->
+                        <path d="M0,120 L0,75 Q12,60 22,74 L26,45 L33,45 L35,72 Q50,58 65,75 Q80,62 95,78 L100,48 L108,48 L110,76 Q128,60 142,76 Q160,64 175,80 L182,52 L190,52 L192,80 Q210,66 225,82 Q245,70 265,86 Q285,74 305,90 L325,120 Z" fill="#09090b"/>
+                        <!-- Fan Signs & Phone Lights -->
+                        <rect x="48" y="32" width="28" height="16" rx="2" fill="#27272a" stroke="#52525b" stroke-width="1" transform="rotate(-5 48 32)"/>
+                        <circle cx="88" cy="52" r="2" fill="#fca5a5" opacity="0.8"/>
+                        <circle cx="165" cy="56" r="2" fill="#ffffff" opacity="0.8"/>
+                        <circle cx="230" cy="66" r="2" fill="#fde047" opacity="0.8"/>
+                    </svg>
+                </div>
+
+                <!-- Steel Crowd Guardrails / Barricades -->
+                <div class="absolute bottom-[13.5%] left-0 w-[34%] h-2.5 border-t-2 border-zinc-600/80 bg-zinc-900/90 z-20 pointer-events-none"></div>
+                <div class="absolute bottom-[13.5%] right-0 w-[34%] h-2.5 border-t-2 border-zinc-600/80 bg-zinc-900/90 z-20 pointer-events-none"></div>
+
+                <!-- Entrance Stage Deck & Ramp Visual with Glossy Floor Reflection -->
+                <div class="arena-floor absolute bottom-0 left-0 right-0 h-[14%] z-20 pointer-events-none flex flex-col items-center justify-end">
+                    <!-- Subtle Screen Glow Reflection on Stage Deck -->
+                    <div class="w-3/4 h-3 rounded-full blur-md opacity-40 transition-colors duration-500" style="background: var(--strobe-color);"></div>
+                    <!-- Entrance Ramp Center Path -->
+                    <div class="w-1/3 sm:w-[28%] h-full bg-gradient-to-t from-zinc-950 via-zinc-900 to-zinc-800 border-x-2 border-zinc-600 flex items-center justify-center relative shadow-2xl">
+                        <!-- LED Ramp Side Strips -->
+                        <div class="absolute left-0 top-0 bottom-0 w-1 opacity-80" style="background: var(--strobe-color); box-shadow: 0 0 10px var(--strobe-color);"></div>
+                        <div class="absolute right-0 top-0 bottom-0 w-1 opacity-80" style="background: var(--strobe-color); box-shadow: 0 0 10px var(--strobe-color);"></div>
+                        <span class="text-[10px] font-broadcast tracking-widest text-zinc-400 uppercase">Entrance Ramp</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Quick Guide Footer -->
+        <footer class="bg-zinc-900/60 border border-zinc-800/80 rounded-xl p-3 text-xs text-zinc-400 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-4">
+                <span><strong class="text-red-400">Titantron Screens:</strong> Play main video with audio enabled.</span>
+                <span><strong class="text-blue-400">Minitron Screens:</strong> Automatically muted to prevent audio echo while syncing visuals.</span>
+            </div>
+            <div>
+                <span>Tip: If a YouTube video blocks embedding, try an official lyric/theme upload or motion graphic loop.</span>
+            </div>
+        </footer>
+    </main>
+
+    <!-- Load YouTube IFrame Player API -->
+    <script src="https://www.youtube.com/iframe_api"></script>
+
+    <script>
+        // ==========================================
+        // 1. STAGE PRESET DEFINITIONS (10 DESIGNS)
+        // ==========================================
+        // Coordinates (x, y, w, h) are percentages of the 16:9 Arena Stage Viewport
+        const STAGE_PRESETS = [
+            {
+                id: 'classic-attitude',
+                name: '1. Classic Titan',
+                desc: 'Classic Attitude Era inspired setup with towering main screen and lower apron trons.',
+                screens: [
+                    { id: 's1', role: 'titantron', x: 28, y: 8, w: 44, h: 52, shape: 'rect' },
+                    { id: 's2', role: 'minitron', x: 10, y: 63, w: 32, h: 20, shape: 'rect' },
+                    { id: 's3', role: 'minitron', x: 58, y: 63, w: 32, h: 20, shape: 'rect' }
+                ]
+            },
+            {
+                id: 'modern-megatron',
+                name: '2. Modern Raw Wall',
+                desc: 'Massive widescreen LED wall with wide floor-level apron Minitron.',
+                screens: [
+                    { id: 's1', role: 'titantron', x: 12, y: 7, w: 76, h: 55, shape: 'rect' },
+                    { id: 's2', role: 'minitron', x: 20, y: 65, w: 60, h: 18, shape: 'rect' }
+                ]
+            },
+            {
+                id: 'smackdown-oval',
+                name: '3. Oval Attitude',
+                desc: 'Signature curved oval Titantron flanked by vertical Minitron pillars.',
+                screens: [
+                    { id: 's1', role: 'titantron', x: 26, y: 8, w: 48, h: 54, shape: 'oval' },
+                    { id: 's2', role: 'minitron', x: 11, y: 24, w: 12, h: 56, shape: 'rect' },
+                    { id: 's3', role: 'minitron', x: 77, y: 24, w: 12, h: 56, shape: 'rect' },
+                    { id: 's4', role: 'minitron', x: 32, y: 66, w: 36, h: 17, shape: 'rect' }
+                ]
+            },
+            {
+                id: 'hd-universal',
+                name: '4. HD Set 2008',
+                desc: 'Multi-tiered HD stage with central Titantron, top header banner, and wrap-around Minitrons.',
+                screens: [
+                    { id: 's1', role: 'minitron', x: 20, y: 6, w: 60, h: 11, shape: 'rect' },
+                    { id: 's2', role: 'titantron', x: 27, y: 20, w: 46, h: 42, shape: 'rect' },
+                    { id: 's3', role: 'minitron', x: 8, y: 30, w: 16, h: 48, shape: 'slant-left' },
+                    { id: 's4', role: 'minitron', x: 76, y: 30, w: 16, h: 48, shape: 'slant-right' },
+                    { id: 's5', role: 'minitron', x: 27, y: 65, w: 46, h: 18, shape: 'rect' }
+                ]
+            },
+            {
+                id: 'wrestlemania-stadium',
+                name: '5. Mania Stadium',
+                desc: 'Grandest Stage of Them All: Colossal centerpiece screen with triple Minitron wing array.',
+                screens: [
+                    { id: 's1', role: 'titantron', x: 25, y: 7, w: 50, h: 52, shape: 'rect' },
+                    { id: 's2', role: 'minitron', x: 5, y: 16, w: 17, h: 42, shape: 'slant-left' },
+                    { id: 's3', role: 'minitron', x: 78, y: 16, w: 17, h: 42, shape: 'slant-right' },
+                    { id: 's4', role: 'minitron', x: 12, y: 63, w: 24, h: 20, shape: 'rect' },
+                    { id: 's5', role: 'minitron', x: 38, y: 63, w: 24, h: 20, shape: 'rect' },
+                    { id: 's6', role: 'minitron', x: 64, y: 63, w: 24, h: 20, shape: 'rect' }
+                ]
+            },
+            {
+                id: 'nxt-warehouse',
+                name: '6. Black & Gold Arena',
+                desc: 'Gritty underground industrial setup with suspended center screen and angled stage Minitrons.',
+                screens: [
+                    { id: 's1', role: 'titantron', x: 30, y: 12, w: 40, h: 46, shape: 'rect' },
+                    { id: 's2', role: 'minitron', x: 14, y: 58, w: 28, h: 24, shape: 'slant-left' },
+                    { id: 's3', role: 'minitron', x: 58, y: 58, w: 28, h: 24, shape: 'slant-right' }
+                ]
+            },
+            {
+                id: 'cyber-matrix',
+                name: '7. Cyber Grid Array',
+                desc: 'Artistic asymmetrical LED mosaic combining vertical towers and horizontal ribbons.',
+                screens: [
+                    { id: 's1', role: 'titantron', x: 32, y: 14, w: 46, h: 48, shape: 'rect' },
+                    { id: 's2', role: 'minitron', x: 10, y: 10, w: 18, h: 72, shape: 'rect' },
+                    { id: 's3', role: 'minitron', x: 32, y: 65, w: 46, h: 17, shape: 'rect' },
+                    { id: 's4', role: 'minitron', x: 81, y: 18, w: 11, h: 64, shape: 'rect' }
+                ]
+            },
+            {
+                id: 'monolith-solo',
+                name: '8. Monolith Solo',
+                desc: 'Minimalist giant edge-to-edge solo Titantron screen for pure cinematic entrances.',
+                screens: [
+                    { id: 's1', role: 'titantron', x: 15, y: 8, w: 70, h: 74, shape: 'rect' }
+                ]
+            },
+            {
+                id: 'crown-jewel-arch',
+                name: '9. Royal Archway',
+                desc: 'Architectural framing with overhead crown banner, twin side screens, and main Titantron.',
+                screens: [
+                    { id: 's1', role: 'minitron', x: 16, y: 6, w: 68, h: 12, shape: 'oval' },
+                    { id: 's2', role: 'titantron', x: 29, y: 21, w: 42, h: 44, shape: 'rect' },
+                    { id: 's3', role: 'minitron', x: 12, y: 22, w: 14, h: 60, shape: 'rect' },
+                    { id: 's4', role: 'minitron', x: 74, y: 22, w: 14, h: 60, shape: 'rect' },
+                    { id: 's5', role: 'minitron', x: 29, y: 68, w: 42, h: 14, shape: 'rect' }
+                ]
+            },
+            {
+                id: 'dual-titan-clash',
+                name: '10. Dual Main Event',
+                desc: 'Split dual-Titantron main stage built for championship face-offs, backed by full-width Minitron base.',
+                screens: [
+                    { id: 's1', role: 'titantron', x: 11, y: 12, w: 37, h: 48, shape: 'rect' },
+                    { id: 's2', role: 'titantron', x: 52, y: 12, w: 37, h: 48, shape: 'rect' },
+                    { id: 's3', role: 'minitron', x: 11, y: 64, w: 78, h: 19, shape: 'rect' }
+                ]
+            }
+        ];
+
+        // ==========================================
+        // 2. APPLICATION STATE
+        // ==========================================
+        let appState = {
+            mode: 'showcase', // 'showcase' | 'builder'
+            activePresetIndex: 0,
+            customScreens: [
+                { id: 'c1', role: 'titantron', x: 26, y: 10, w: 48, h: 52, shape: 'rect' },
+                { id: 'c2', role: 'minitron', x: 20, y: 66, w: 60, h: 18, shape: 'rect' }
+            ],
+            selectedScreenId: null,
+            titantronVideoId: '5215d39_M58',
+            minitronVideoId: 'LXb3EKWsInQ',
+            ytApiReady: false,
+            players: {}, // Map of screenId -> YT.Player instance
+            strobeColor: '#ef4444',
+            strobesActive: false
+        };
+
+        // ==========================================
+        // 3. YOUTUBE URL PARSER & API MANAGEMENT
+        // ==========================================
+        function extractYouTubeID(url) {
+            if (!url) return null;
+            url = url.trim();
+            // Handle direct 11-char ID
+            if (/^[a-zA-Z0-9_-]{11}$/.test(url)) return url;
+
+            const patterns = [
+                /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/v\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
+                /[?&]v=([a-zA-Z0-9_-]{11})/
+            ];
+            for (const pattern of patterns) {
+                const match = url.match(pattern);
+                if (match && match[1]) return match[1];
+            }
+            return null;
+        }
+
+        function onYouTubeIframeAPIReady() {
+            appState.ytApiReady = true;
+            renderStageScreens();
+        }
+
+        function showToast(message, type = 'info') {
+            const banner = document.getElementById('toast-banner');
+            const msgEl = document.getElementById('toast-message');
+            const iconEl = document.getElementById('toast-icon');
+
+            msgEl.textContent = message;
+            banner.classList.remove('hidden');
+
+            if (type === 'error') {
+                iconEl.className = 'fa-solid fa-triangle-exclamation text-red-500';
+            } else if (type === 'success') {
+                iconEl.className = 'fa-solid fa-circle-check text-emerald-400';
+            } else {
+                iconEl.className = 'fa-solid fa-circle-info text-blue-400';
+            }
+
+            clearTimeout(window.toastTimeout);
+            window.toastTimeout = setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 3500);
+        }
+
+        // ==========================================
+        // 4. STAGE RENDERING ENGINE
+        // ==========================================
+        function getCurrentScreens() {
+            if (appState.mode === 'showcase') {
+                return STAGE_PRESETS[appState.activePresetIndex].screens;
+            }
+            return appState.customScreens;
+        }
+
+        function destroyAllPlayers() {
+            Object.values(appState.players).forEach(player => {
+                try {
+                    if (player && typeof player.destroy === 'function') {
+                        player.destroy();
+                    }
+                } catch (e) {}
+            });
+            appState.players = {};
+        }
+
+        function renderStageScreens() {
+            destroyAllPlayers();
+            const container = document.getElementById('screens-layer');
+            container.innerHTML = '';
+
+            const screens = getCurrentScreens();
+            let firstTitantronAssignedAudio = false;
+
+            screens.forEach((scr, idx) => {
+                const screenEl = document.createElement('div');
+                screenEl.id = `screen-box-${scr.id}`;
+                screenEl.dataset.screenId = scr.id;
+
+                const isTitantron = scr.role === 'titantron';
+                const glowClass = isTitantron ? 'titantron-glow' : 'minitron-glow';
+                const selectedClass = (appState.mode === 'builder' && appState.selectedScreenId === scr.id) ? 'selected-screen' : '';
+
+                screenEl.className = `led-screen ${glowClass} ${selectedClass}`;
+                screenEl.style.left = `${scr.x}%`;
+                screenEl.style.top = `${scr.y}%`;
+                screenEl.style.width = `${scr.w}%`;
+                screenEl.style.height = `${scr.h}%`;
+
+                // Apply Shape Styles
+                if (scr.shape === 'oval') {
+                    screenEl.style.borderRadius = '9999px';
+                } else if (scr.shape === 'slant-left') {
+                    screenEl.style.transform = 'perspective(600px) rotateY(12deg)';
+                    screenEl.style.borderRadius = '8px';
+                } else if (scr.shape === 'slant-right') {
+                    screenEl.style.transform = 'perspective(600px) rotateY(-12deg)';
+                    screenEl.style.borderRadius = '8px';
+                } else {
+                    screenEl.style.borderRadius = '6px';
+                }
+
+                // Role Badge (Visible on hover or builder mode)
+                const badge = document.createElement('div');
+                badge.className = `absolute top-1.5 left-1.5 z-30 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider pointer-events-none transition-opacity ${
+                    appState.mode === 'builder' ? 'opacity-95' : 'opacity-0 group-hover:opacity-90'
+                } ${isTitantron ? 'bg-red-600/90 text-white' : 'bg-blue-600/90 text-white'}`;
+                badge.textContent = isTitantron ? 'Titantron (Audio)' : 'Minitron (Muted)';
+                screenEl.appendChild(badge);
+
+                // Video Wrapper
+                const wrapper = document.createElement('div');
+                wrapper.className = 'screen-iframe-wrapper';
+                const playerTargetId = `yt-player-${scr.id}`;
+                const playerDiv = document.createElement('div');
+                playerDiv.id = playerTargetId;
+                wrapper.appendChild(playerDiv);
+                screenEl.appendChild(wrapper);
+
+                // Resize Handle for Custom Builder
+                const resizeHandle = document.createElement('div');
+                resizeHandle.className = 'resize-handle';
+                resizeHandle.title = 'Drag to Resize';
+                screenEl.appendChild(resizeHandle);
+
+                // Attach Drag & Select Events for Builder Mode
+                setupScreenInteractions(screenEl, resizeHandle, scr);
+
+                container.appendChild(screenEl);
+
+                // Determine if this specific screen should carry the audio
+                // Only the FIRST Titantron gets unmuted audio so multiple Titantrons don't echo
+                let shouldHaveAudio = false;
+                if (isTitantron && !firstTitantronAssignedAudio) {
+                    shouldHaveAudio = true;
+                    firstTitantronAssignedAudio = true;
+                }
+
+                const videoIdToLoad = isTitantron ? appState.titantronVideoId : appState.minitronVideoId;
+
+                if (appState.ytApiReady && videoIdToLoad) {
+                    createYTPlayer(playerTargetId, scr.id, videoIdToLoad, shouldHaveAudio);
+                }
+            });
+        }
+
+        function createYTPlayer(elementId, screenId, videoId, withAudio) {
+            try {
+                appState.players[screenId] = new YT.Player(elementId, {
+                    videoId: videoId,
+                    playerVars: {
+                        autoplay: 0,
+                        controls: 1,
+                        rel: 0,
+                        modestbranding: 1,
+                        loop: 1,
+                        playlist: videoId,
+                        playsinline: 1
+                    },
+                    events: {
+                        onReady: (event) => {
+                            if (withAudio) {
+                                event.target.unMute();
+                                event.target.setVolume(100);
+                            } else {
+                                event.target.mute();
+                            }
+                        }
+                    }
+                });
+            } catch (err) {
+                console.warn('YouTube Player init warning:', err);
+            }
+        }
+
+        // ==========================================
+        // 5. MASTER VIDEO SYNC CONTROLS ("PLAY ALL")
+        // ==========================================
+        function loadAndPlayAll() {
+            const titanInput = document.getElementById('input-titantron-url').value;
+            const miniInput = document.getElementById('input-minitron-url').value;
+
+            const parsedTitan = extractYouTubeID(titanInput);
+            const parsedMini = extractYouTubeID(miniInput);
+
+            if (!parsedTitan && !parsedMini) {
+                showToast('Please paste at least one valid YouTube URL!', 'error');
+                return;
+            }
+
+            const urlsChanged = (parsedTitan && parsedTitan !== appState.titantronVideoId) ||
+                                (parsedMini && parsedMini !== appState.minitronVideoId);
+
+            if (parsedTitan) appState.titantronVideoId = parsedTitan;
+            if (parsedMini) appState.minitronVideoId = parsedMini;
+
+            if (urlsChanged) {
+                renderStageScreens();
+                // Allow brief initialization delay before triggering play
+                setTimeout(() => triggerPlayOnAllPlayers(), 900);
+            } else {
+                triggerPlayOnAllPlayers();
+            }
+
+            // Activate Arena Strobe Lights & Cheering Crowd on Play All!
+            setStrobesState(true);
+            showToast('Entrance LIVE! Titantron playing with audio & strobe rig active.', 'success');
+        }
+
+        function triggerPlayOnAllPlayers() {
+            const screens = getCurrentScreens();
+            let audioAssigned = false;
+
+            screens.forEach(scr => {
+                const player = appState.players[scr.id];
+                if (player && typeof player.playVideo === 'function') {
+                    if (scr.role === 'titantron' && !audioAssigned) {
+                        player.unMute();
+                        player.setVolume(100);
+                        audioAssigned = true;
+                    } else {
+                        player.mute();
+                    }
+                    player.playVideo();
+                }
+            });
+        }
+
+        function pauseAllVideos() {
+            Object.values(appState.players).forEach(player => {
+                try {
+                    if (player && typeof player.pauseVideo === 'function') {
+                        player.pauseVideo();
+                    }
+                } catch (e) {}
+            });
+            setStrobesState(false);
+            showToast('All stage screens and strobes paused.', 'info');
+        }
+
+        function restartAllVideos() {
+            Object.values(appState.players).forEach(player => {
+                try {
+                    if (player && typeof player.seekTo === 'function') {
+                        player.seekTo(0);
+                        player.playVideo();
+                    }
+                } catch (e) {}
+            });
+            setStrobesState(true);
+            showToast('Restarted entrance videos from 0:00!', 'success');
+        }
+
+        // ==========================================
+        // 6. MODE SWITCHING & PRESET UI
+        // ==========================================
+        function initPresetButtons() {
+            const grid = document.getElementById('preset-buttons-grid');
+            grid.innerHTML = '';
+
+            STAGE_PRESETS.forEach((preset, index) => {
+                const btn = document.createElement('button');
+                const isActive = index === appState.activePresetIndex;
+                btn.className = `px-2.5 py-2 rounded-lg text-xs font-semibold text-left truncate transition border ${
+                    isActive
+                        ? 'bg-red-600 text-white border-red-400 shadow-md shadow-red-900/40'
+                        : 'bg-zinc-950 hover:bg-zinc-800 text-zinc-300 border-zinc-800'
+                }`;
+                btn.textContent = preset.name;
+                btn.title = preset.desc;
+                btn.onclick = () => selectPreset(index);
+                grid.appendChild(btn);
+            });
+        }
+
+        function selectPreset(index) {
+            appState.activePresetIndex = index;
+            const preset = STAGE_PRESETS[index];
+            document.getElementById('stage-badge-title').textContent = preset.name;
+            document.getElementById('active-stage-desc').textContent = preset.desc;
+            initPresetButtons();
+            renderStageScreens();
+        }
+
+        function setMode(newMode) {
+            appState.mode = newMode;
+            const viewport = document.getElementById('arena-viewport');
+            const btnShowcase = document.getElementById('btn-mode-showcase');
+            const btnBuilder = document.getElementById('btn-mode-builder');
+            const presetPanel = document.getElementById('preset-selector-panel');
+            const builderPanel = document.getElementById('builder-toolbar-panel');
+            const builderBadge = document.getElementById('builder-badge');
+
+            if (newMode === 'builder') {
+                viewport.classList.add('builder-mode');
+                btnBuilder.className = 'px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-amber-500 text-zinc-950 shadow transition flex items-center gap-2';
+                btnShowcase.className = 'px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition flex items-center gap-2';
+                presetPanel.classList.add('hidden');
+                builderPanel.classList.remove('hidden');
+                builderBadge.classList.remove('hidden');
+                document.getElementById('stage-badge-title').textContent = 'Custom Arena Stage';
+                showToast('Builder Mode: Drag screens to position or pull corners to resize.', 'info');
+            } else {
+                viewport.classList.remove('builder-mode');
+                btnShowcase.className = 'px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-red-600 text-white shadow transition flex items-center gap-2';
+                btnBuilder.className = 'px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition flex items-center gap-2';
+                builderPanel.classList.add('hidden');
+                presetPanel.classList.remove('hidden');
+                builderBadge.classList.add('hidden');
+                appState.selectedScreenId = null;
+                updateInspectorUI();
+                selectPreset(appState.activePresetIndex);
+                return;
+            }
+            renderStageScreens();
+        }
+
+        // ==========================================
+        // 7. CUSTOM STAGE BUILDER LOGIC
+        // ==========================================
+        function addCustomScreen(type) {
+            const id = 'custom-' + Date.now();
+            let newScreen = { id, role: 'minitron', x: 35, y: 30, w: 30, h: 25, shape: 'rect' };
+
+            if (type === 'titantron') {
+                newScreen = { id, role: 'titantron', x: 28, y: 12, w: 44, h: 48, shape: 'rect' };
+            } else if (type === 'minitron') {
+                newScreen = { id, role: 'minitron', x: 30, y: 64, w: 40, h: 18, shape: 'rect' };
+            } else if (type === 'ribbon') {
+                newScreen = { id, role: 'minitron', x: 18, y: 6, w: 64, h: 10, shape: 'rect' };
+            } else if (type === 'pillar') {
+                newScreen = { id, role: 'minitron', x: 12, y: 20, w: 12, h: 60, shape: 'rect' };
+            }
+
+            appState.customScreens.push(newScreen);
+            appState.selectedScreenId = id;
+            renderStageScreens();
+            updateInspectorUI();
+        }
+
+        function cloneCurrentStageToBuilder() {
+            const preset = STAGE_PRESETS[appState.activePresetIndex];
+            appState.customScreens = preset.screens.map((s, idx) => ({
+                ...s,
+                id: 'cloned-' + Date.now() + '-' + idx
+            }));
+            appState.selectedScreenId = appState.customScreens[0]?.id || null;
+            renderStageScreens();
+            updateInspectorUI();
+            showToast(`Copied "${preset.name}" into Custom Builder!`, 'success');
+        }
+
+        function deleteSelectedScreen() {
+            if (!appState.selectedScreenId) return;
+            appState.customScreens = appState.customScreens.filter(s => s.id !== appState.selectedScreenId);
+            appState.selectedScreenId = null;
+            renderStageScreens();
+            updateInspectorUI();
+        }
+
+        function clearCustomStage() {
+            appState.customScreens = [];
+            appState.selectedScreenId = null;
+            renderStageScreens();
+            updateInspectorUI();
+        }
+
+        function updateInspectorUI() {
+            const inspector = document.getElementById('selected-screen-inspector');
+            const delBtn = document.getElementById('btn-delete-screen');
+            const scr = appState.customScreens.find(s => s.id === appState.selectedScreenId);
+
+            if (!scr || appState.mode !== 'builder') {
+                inspector.classList.add('hidden');
+                delBtn.disabled = true;
+                delBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                return;
+            }
+
+            inspector.classList.remove('hidden');
+            delBtn.disabled = false;
+            delBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            document.getElementById('prop-feed-type').value = scr.role;
+            document.getElementById('prop-width').value = Math.round(scr.w);
+            document.getElementById('prop-height').value = Math.round(scr.h);
+            document.getElementById('prop-shape').value = scr.shape || 'rect';
+        }
+
+        function updateSelectedScreenProp(prop, value) {
+            const scr = appState.customScreens.find(s => s.id === appState.selectedScreenId);
+            if (!scr) return;
+            scr[prop] = value;
+            renderStageScreens();
+            updateInspectorUI();
+        }
+
+        // Dragging & Resizing Interaction Handler
+        function setupScreenInteractions(screenEl, resizeHandle, screenObj) {
+            let isDragging = false;
+            let isResizing = false;
+            let startX, startY, startLeft, startTop, startW, startH;
+
+            const onPointerDown = (e) => {
+                if (appState.mode !== 'builder') return;
+                e.stopPropagation();
+
+                // Select screen
+                appState.selectedScreenId = screenObj.id;
+                document.querySelectorAll('.led-screen').forEach(el => el.classList.remove('selected-screen'));
+                screenEl.classList.add('selected-screen');
+                updateInspectorUI();
+
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+                startX = clientX;
+                startY = clientY;
+                startLeft = screenObj.x;
+                startTop = screenObj.y;
+                startW = screenObj.w;
+                startH = screenObj.h;
+
+                if (e.target === resizeHandle) {
+                    isResizing = true;
+                } else {
+                    isDragging = true;
+                }
+
+                window.addEventListener('mousemove', onPointerMove);
+                window.addEventListener('mouseup', onPointerUp);
+                window.addEventListener('touchmove', onPointerMove, { passive: false });
+                window.addEventListener('touchend', onPointerUp);
+            };
+
+            const onPointerMove = (e) => {
+                if (!isDragging && !isResizing) return;
+                if (e.cancelable) e.preventDefault();
+
+                const viewport = document.getElementById('arena-viewport');
+                const rect = viewport.getBoundingClientRect();
+
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+                const deltaXPercent = ((clientX - startX) / rect.width) * 100;
+                const deltaYPercent = ((clientY - startY) / rect.height) * 100;
+
+                if (isDragging) {
+                    screenObj.x = Math.max(0, Math.min(100 - screenObj.w, startLeft + deltaXPercent));
+                    screenObj.y = Math.max(0, Math.min(86 - screenObj.h, startTop + deltaYPercent));
+                    screenEl.style.left = `${screenObj.x}%`;
+                    screenEl.style.top = `${screenObj.y}%`;
+                } else if (isResizing) {
+                    screenObj.w = Math.max(6, Math.min(100 - screenObj.x, startW + deltaXPercent));
+                    screenObj.h = Math.max(6, Math.min(86 - screenObj.y, startH + deltaYPercent));
+                    screenEl.style.width = `${screenObj.w}%`;
+                    screenEl.style.height = `${screenObj.h}%`;
+                    document.getElementById('prop-width').value = Math.round(screenObj.w);
+                    document.getElementById('prop-height').value = Math.round(screenObj.h);
+                }
+            };
+
+            const onPointerUp = () => {
+                isDragging = false;
+                isResizing = false;
+                window.removeEventListener('mousemove', onPointerMove);
+                window.removeEventListener('mouseup', onPointerUp);
+                window.removeEventListener('touchmove', onPointerMove);
+                window.removeEventListener('touchend', onPointerUp);
+            };
+
+            screenEl.addEventListener('mousedown', onPointerDown);
+            screenEl.addEventListener('touchstart', onPointerDown, { passive: true });
+        }
+
+        // ==========================================
+        // 8. ARENA UTILITIES (LIGHTS & FULLSCREEN)
+        // ==========================================
+        // 8. ARENA UTILITIES (STROBES, CROWD & FULLSCREEN)
+        // ==========================================
+        function setStrobeColor(hexColor) {
+            appState.strobeColor = hexColor;
+            const viewport = document.getElementById('arena-viewport');
+            viewport.style.setProperty('--strobe-color', hexColor);
+            const picker = document.getElementById('custom-strobe-picker');
+            if (picker) picker.value = hexColor;
+        }
+
+        function setStrobesState(active) {
+            appState.strobesActive = active;
+            const viewport = document.getElementById('arena-viewport');
+            const crowdLeft = document.getElementById('arena-crowd-left');
+            const crowdRight = document.getElementById('arena-crowd-right');
+            const statusText = document.getElementById('strobe-status-text');
+
+            if (active) {
+                viewport.classList.add('strobing-active');
+                crowdLeft.classList.add('crowd-cheering');
+                crowdRight.classList.add('crowd-cheering');
+                statusText.textContent = 'Strobes: ON';
+                statusText.classList.add('text-yellow-400', 'font-bold');
+            } else {
+                viewport.classList.remove('strobing-active');
+                crowdLeft.classList.remove('crowd-cheering');
+                crowdRight.classList.remove('crowd-cheering');
+                statusText.textContent = 'Strobes: Auto';
+                statusText.classList.remove('text-yellow-400', 'font-bold');
+            }
+        }
+
+        function toggleManualStrobes() {
+            setStrobesState(!appState.strobesActive);
+        }
+
+        function toggleFullscreenStage() {
+            const viewport = document.getElementById('arena-viewport');
+            if (!document.fullscreenElement) {
+                viewport.requestFullscreen().catch(() => {
+                    showToast('Fullscreen mode is blocked by your browser frame.', 'error');
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        // Initialize UI on Load
+        window.addEventListener('DOMContentLoaded', () => {
+            initPresetButtons();
+            if (window.YT && window.YT.Player) {
+                appState.ytApiReady = true;
+                renderStageScreens();
+            }
+        });
+    </script>
+</body>
+</html>
