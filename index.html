@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head><!DOCTYPE html>
+<html lang="en"><!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -155,6 +156,54 @@
         }
         .crowd-cheering {
             animation: crowdCheer 0.65s infinite ease-in-out;
+        }
+        /* Cinema Blockbuster Stage Architecture (Preset 10) */
+        .cinema-light-curtains {
+            background-image: repeating-linear-gradient(
+                90deg,
+                var(--strobe-color, rgba(255, 255, 255, 0.25)) 0px,
+                var(--strobe-color, rgba(255, 255, 255, 0.25)) 2px,
+                transparent 2px,
+                transparent 9px
+            );
+            opacity: 0.45;
+            mask-image: linear-gradient(180deg, transparent 0%, black 25%, black 85%, transparent 100%);
+            -webkit-mask-image: linear-gradient(180deg, transparent 0%, black 25%, black 85%, transparent 100%);
+            transition: opacity 0.2s ease, filter 0.2s ease;
+        }
+        .cinema-marquee-bulbs {
+            background-image: radial-gradient(circle, #ffffff 18%, var(--strobe-color, #facc15) 55%, transparent 75%);
+            background-size: 14px 10px;
+            background-repeat: repeat-x;
+            filter: drop-shadow(0 0 6px var(--strobe-color, #facc15));
+            transition: filter 0.2s ease, opacity 0.2s ease;
+        }
+        .cinema-drape-pillar {
+            background: linear-gradient(90deg, #09090b 0%, var(--strobe-color, #b45309) 28%, #ffffff 50%, var(--strobe-color, #b45309) 72%, #09090b 100%);
+            box-shadow: 0 0 22px var(--strobe-color, rgba(245, 158, 11, 0.55));
+            opacity: 0.85;
+            transition: box-shadow 0.2s ease, opacity 0.2s ease;
+        }
+        .cinema-drape-fold {
+            background: linear-gradient(90deg, rgba(9,9,11,0.95) 0%, var(--strobe-color, #92400e) 50%, rgba(9,9,11,0.95) 100%);
+            opacity: 0.45;
+        }
+        @keyframes cinemaMarqueeFlash {
+            0%, 49% { opacity: 1; filter: drop-shadow(0 0 12px var(--strobe-color)) brightness(1.35); }
+            50%, 100% { opacity: 0.35; filter: drop-shadow(0 0 3px var(--strobe-color)) brightness(0.75); }
+        }
+        @keyframes cinemaPillarPulse {
+            0%, 49% { opacity: 1; box-shadow: 0 0 32px var(--strobe-color); }
+            50%, 100% { opacity: 0.55; box-shadow: 0 0 10px var(--strobe-color); }
+        }
+        .strobing-active .cinema-marquee-bulbs {
+            animation: cinemaMarqueeFlash 0.24s infinite;
+        }
+        .strobing-active .cinema-drape-pillar {
+            animation: cinemaPillarPulse 0.48s infinite;
+        }
+        .strobing-active .cinema-light-curtains {
+            animation: cinemaPillarPulse 0.36s infinite;
         }
         /* Stage Pyro Canvas Layer */
         #pyro-canvas {
@@ -540,6 +589,38 @@
                     <!-- Screens get injected here -->
                 </div>
 
+                <!-- Cinema Blockbuster Stage Set Dressing (Shown when Preset 10 is active) -->
+                <div id="cinema-stage-props" class="hidden absolute inset-0 z-[8] pointer-events-none">
+                    <!-- Left & Right Vertical Light-Slit Theater Towers -->
+                    <div class="cinema-light-curtains absolute top-[12%] bottom-[14%] left-[12%] w-[18%]" style="box-shadow: inset 0 0 40px var(--strobe-color);"></div>
+                    <div class="cinema-light-curtains absolute top-[12%] bottom-[14%] right-[12%] w-[18%]" style="box-shadow: inset 0 0 40px var(--strobe-color);"></div>
+
+                    <!-- Overhead Diagonal Spotlight Film Strips -->
+                    <div class="absolute top-0 left-[37%] w-[6%] h-[16%] bg-gradient-to-b from-white/25 to-transparent transform -skew-x-12"></div>
+                    <div class="absolute top-0 left-[47%] w-[6%] h-[16%] bg-gradient-to-b from-white/30 to-transparent"></div>
+                    <div class="absolute top-0 left-[57%] w-[6%] h-[16%] bg-gradient-to-b from-white/25 to-transparent transform skew-x-12"></div>
+
+                    <!-- Marquee Balcony Truss & Glowing Bulb Strips -->
+                    <div class="truss-beam-horizontal absolute top-[45.5%] left-[21%] right-[21%] h-3.5 z-20"></div>
+                    <div class="cinema-marquee-bulbs absolute top-[46%] left-[22%] right-[22%] h-2.5 z-20"></div>
+                    <div class="cinema-marquee-bulbs absolute top-[65.5%] left-[22%] right-[22%] h-2.5 z-20"></div>
+
+                    <!-- Theater Entrance Archway, Strobe-Synced Curtains & Double Doors Under Marquee -->
+                    <div class="absolute top-[67%] bottom-[13.5%] left-[23%] right-[23%] bg-zinc-950/95 border-x-2 border-zinc-800 flex items-stretch justify-between px-2">
+                        <div class="cinema-drape-pillar w-[7%] h-full rounded-t-sm"></div>
+                        <div class="cinema-drape-fold w-[14%] h-full"></div>
+                        <div class="cinema-drape-pillar w-[7%] h-full rounded-t-sm"></div>
+                        <!-- Center Double Entrance Doors -->
+                        <div class="w-[28%] h-full bg-zinc-900 border-x-2 flex items-center justify-center relative" style="border-color: var(--strobe-color);">
+                            <div class="w-[1px] h-full opacity-60" style="background-color: var(--strobe-color);"></div>
+                            <div class="absolute inset-2 border opacity-30" style="border-color: var(--strobe-color);"></div>
+                        </div>
+                        <div class="cinema-drape-pillar w-[7%] h-full rounded-t-sm"></div>
+                        <div class="cinema-drape-fold w-[14%] h-full"></div>
+                        <div class="cinema-drape-pillar w-[7%] h-full rounded-t-sm"></div>
+                    </div>
+                </div>
+
                 <!-- Pyro Screen Flash & Particle Canvas -->
                 <div id="pyro-flash" class="pyro-flash-overlay"></div>
                 <canvas id="pyro-canvas"></canvas>
@@ -711,13 +792,14 @@
                 ]
             },
             {
-                id: 'dual-titan-clash',
-                name: '10. Dual Main Event',
-                desc: 'Split dual-Titantron main stage built for championship face-offs, backed by full-width Minitron base.',
+                id: 'cinema-blockbuster',
+                name: '10. Cinema Blockbuster',
+                desc: 'Hollywood theater marquee stage with towering upper Titantron, triple-panel marquee Minitron balcony, and golden entrance drapes.',
                 screens: [
-                    { id: 's1', role: 'titantron', x: 11, y: 12, w: 37, h: 48, shape: 'rect' },
-                    { id: 's2', role: 'titantron', x: 52, y: 12, w: 37, h: 48, shape: 'rect' },
-                    { id: 's3', role: 'minitron', x: 11, y: 64, w: 78, h: 19, shape: 'rect' }
+                    { id: 's1', role: 'titantron', x: 31, y: 7, w: 38, h: 38, shape: 'rect' },
+                    { id: 's2', role: 'minitron', x: 22, y: 49, w: 17, h: 16, shape: 'slant-left' },
+                    { id: 's3', role: 'minitron', x: 40.5, y: 49, w: 19, h: 16, shape: 'rect' },
+                    { id: 's4', role: 'minitron', x: 61, y: 49, w: 17, h: 16, shape: 'slant-right' }
                 ]
             }
         ];
@@ -816,6 +898,13 @@
             destroyAllPlayers();
             const container = document.getElementById('screens-layer');
             container.innerHTML = '';
+
+            // Toggle Cinema Blockbuster theater marquee & golden drapes when Preset 10 is selected
+            const cinemaProps = document.getElementById('cinema-stage-props');
+            if (cinemaProps) {
+                const isCinemaStage = appState.mode === 'showcase' && STAGE_PRESETS[appState.activePresetIndex]?.id === 'cinema-blockbuster';
+                cinemaProps.classList.toggle('hidden', !isCinemaStage);
+            }
 
             const screens = getCurrentScreens();
             let firstTitantronAssignedAudio = false;
