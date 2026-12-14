@@ -1,74 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WWE Stage & Titantron Simulator</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter & Oswald for Wrestling Broadcast Feel -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
-    <!-- Font Awesome for Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #09090b;
-            color: #f4f4f5;
-            overflow-x: hidden;
-        }
-        .font-broadcast {
-            font-family: 'Oswald', sans-serif;
-            letter-spacing: 0.05em;
-        }
-        /* Arena lighting & floor perspective */
-        .arena-stage-container {
-            background: radial-gradient(circle at 50% 25%, #1e1b4b 0%, #09090b 75%);
-            box-shadow: inset 0 0 90px rgba(0,0,0,0.95);
-            position: relative;
-            overflow: hidden;
-            perspective: 1100px;
-        }
-        .arena-floor {
-            background: linear-gradient(180deg, rgba(15,23,42,0.95) 0%, rgba(2,6,23,1) 100%);
-            border-top: 2px solid rgba(255,255,255,0.15);
-            box-shadow: 0 -15px 40px rgba(59, 130, 246, 0.2);
-        }
-        /* Steel Truss Scaffolding */
-        .truss-beam-horizontal {
-            background-image: repeating-linear-gradient(
-                45deg,
-                rgba(63, 63, 70, 0.65) 0px,
-                rgba(63, 63, 70, 0.65) 3px,
-                transparent 3px,
-                transparent 12px
-            ), repeating-linear-gradient(
-                -45deg,
-                rgba(63, 63, 70, 0.65) 0px,
-                rgba(63, 63, 70, 0.65) 3px,
-                transparent 3px,
-                transparent 12px
-            );
-            border-top: 3px solid #52525b;
-            border-bottom: 3px solid #3f3f46;
-        }
-        .truss-pillar-vertical {
-            background-image: repeating-linear-gradient(
-                45deg,
-                rgba(39, 39, 42, 0.75) 0px,
-                rgba(39, 39, 42, 0.75) 2px,
-                transparent 2px,
-                transparent 10px
-            ), repeating-linear-gradient(
-                -45deg,
-                rgba(39, 39, 42, 0.75) 0px,
-                rgba(39, 39, 42, 0.75) 2px,
-                transparent 2px,
-                transparent 10px
-            );
-            border-left: 2px solid #3f3f46;
-            border-right: 2px solid #3f3f46;
-        }<!DOCTYPE html>
+<head><!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -224,6 +156,29 @@
         .crowd-cheering {
             animation: crowdCheer 0.65s infinite ease-in-out;
         }
+        /* Stage Pyro Canvas Layer */
+        #pyro-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 25;
+        }
+        @keyframes pyroScreenFlash {
+            0% { opacity: 0.45; }
+            100% { opacity: 0; }
+        }
+        .pyro-flash-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 24;
+            opacity: 0;
+        }
+        .pyro-flash-trigger {
+            animation: pyroScreenFlash 0.35s ease-out forwards;
+        }
         /* Custom Builder Selection & Dragging */
         .builder-mode .led-screen {
             cursor: move;
@@ -366,6 +321,54 @@
                     </button>
                     <button id="btn-toggle-fill" onclick="toggleVideoFillMode()" class="bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-zinc-700 font-semibold py-2 px-3 rounded-lg text-xs sm:text-sm transition flex items-center justify-center gap-1.5 whitespace-nowrap" title="Scale YouTube video to fill wide/tall screens edge-to-edge without black bars">
                         <i class="fa-solid fa-up-right-and-down-left-from-center"></i> <span id="fill-mode-label">Crop Fill: ON</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Third Row: Stage Pyrotechnics Launcher Bar -->
+            <div class="mt-3 pt-2.5 border-t border-zinc-800/90 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-xs font-bold uppercase tracking-wider text-orange-400 mr-1 flex items-center gap-1">
+                        <i class="fa-solid fa-fire-flame-curved"></i> Stage Pyro:
+                    </span>
+                    <button onclick="triggerPyro('flames')" class="px-2.5 py-1 rounded-md bg-orange-600/20 hover:bg-orange-600/40 border border-orange-500/50 text-orange-200 text-xs font-semibold transition cursor-pointer">
+                        1. Fire Pillars
+                    </button>
+                    <button onclick="triggerPyro('smoke')" class="px-2.5 py-1 rounded-md bg-zinc-700/40 hover:bg-zinc-600/50 border border-zinc-500/50 text-zinc-200 text-xs font-semibold transition cursor-pointer">
+                        2. CO2 Smoke
+                    </button>
+                    <button onclick="triggerPyro('crossfire')" class="px-2.5 py-1 rounded-md bg-amber-600/20 hover:bg-amber-600/40 border border-amber-500/50 text-amber-200 text-xs font-semibold transition cursor-pointer">
+                        3. Crossfire X-Pyro
+                    </button>
+                    <button onclick="triggerPyro('boom')" class="px-2.5 py-1 rounded-md bg-red-600/20 hover:bg-red-600/40 border border-red-500/50 text-red-200 text-xs font-semibold transition cursor-pointer">
+                        4. Big Stage Boom
+                    </button>
+                    <button onclick="triggerPyro('waterfall')" class="px-2.5 py-1 rounded-md bg-yellow-500/20 hover:bg-yellow-500/40 border border-yellow-400/50 text-yellow-200 text-xs font-semibold transition cursor-pointer">
+                        5. Spark Waterfall
+                    </button>
+                    <button onclick="triggerPyro('pops')" class="px-2.5 py-1 rounded-md bg-sky-600/20 hover:bg-sky-600/40 border border-sky-500/50 text-sky-200 text-xs font-semibold transition cursor-pointer">
+                        6. Rapid Ramp Pops
+                    </button>
+                    <button onclick="triggerPyro('finale')" class="px-2.5 py-1 rounded-md bg-gradient-to-r from-red-600 to-amber-600 hover:from-red-500 hover:to-amber-500 text-white text-xs font-bold shadow transition cursor-pointer">
+                        7. Mega Finale
+                    </button>
+                </div>
+
+                <!-- Pyro Color & Sound Toggle -->
+                <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-950 border border-zinc-800 text-xs">
+                        <span class="text-zinc-400 text-[11px] mr-0.5">Pyro Tint:</span>
+                        <button onclick="setPyroColor('default')" class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] text-amber-300 font-semibold" title="Realistic Fire/Gold">Auto</button>
+                        <button onclick="setPyroColor('#ffffff')" class="w-3.5 h-3.5 rounded-full bg-white border border-zinc-400" title="Pure White Sparks"></button>
+                        <button onclick="setPyroColor('#facc15')" class="w-3.5 h-3.5 rounded-full bg-yellow-400" title="Gold Sparks"></button>
+                        <button onclick="setPyroColor('#ef4444')" class="w-3.5 h-3.5 rounded-full bg-red-500" title="Red Pyro"></button>
+                        <button onclick="setPyroColor('#3b82f6')" class="w-3.5 h-3.5 rounded-full bg-blue-500" title="Blue Pyro"></button>
+                        <button onclick="setPyroColor('#22c55e')" class="w-3.5 h-3.5 rounded-full bg-emerald-500" title="Green Pyro"></button>
+                        <input type="color" id="custom-pyro-picker" value="#facc15" onchange="setPyroColor(this.value)" class="w-4 h-4 bg-transparent border-0 cursor-pointer" title="Custom Pyro Color">
+                    </div>
+
+                    <button id="btn-pyro-sound" onclick="togglePyroSound()" class="px-2.5 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs text-emerald-400 font-semibold transition flex items-center gap-1" title="Toggle Pyro Boom & Pop Sound Effects">
+                        <i id="pyro-sound-icon" class="fa-solid fa-volume-high"></i> <span id="pyro-sound-label">SFX: ON</span>
                     </button>
                 </div>
             </div>
@@ -536,6 +539,10 @@
                 <div id="screens-layer" class="absolute inset-0 z-10">
                     <!-- Screens get injected here -->
                 </div>
+
+                <!-- Pyro Screen Flash & Particle Canvas -->
+                <div id="pyro-flash" class="pyro-flash-overlay"></div>
+                <canvas id="pyro-canvas"></canvas>
 
                 <!-- Arena Crowd Silhouettes (Left & Right Bleachers Flanking the Stage) -->
                 <div id="arena-crowd-left" class="absolute bottom-[11%] left-0 w-[33%] sm:w-[35%] h-[22%] z-20 pointer-events-none overflow-hidden flex items-end">
@@ -732,7 +739,9 @@
             players: {}, // Map of screenId -> YT.Player instance
             strobeColor: '#ef4444',
             strobesActive: false,
-            cropFillMode: true // Automatically scales 16:9 YouTube embeds to fill wide/tall LED strips edge-to-edge
+            cropFillMode: true, // Automatically scales 16:9 YouTube embeds to fill wide/tall LED strips edge-to-edge
+            pyroColor: 'default', // 'default' uses natural fire/spark gold-white, or hex override
+            pyroSoundEnabled: true
         };
 
         // ==========================================
@@ -1322,17 +1331,515 @@
             }
         }
 
+        // ==========================================
+        // 9. STAGE PYROTECHNICS & AUDIO SYNTH ENGINE
+        // ==========================================
+        let pyroParticles = [];
+        let pyroAnimFrame = null;
+        let pyroAudioCtx = null;
+
+        function setPyroColor(color) {
+            appState.pyroColor = color;
+            if (color !== 'default') {
+                const picker = document.getElementById('custom-pyro-picker');
+                if (picker) picker.value = color;
+            }
+        }
+
+        function togglePyroSound() {
+            appState.pyroSoundEnabled = !appState.pyroSoundEnabled;
+            const label = document.getElementById('pyro-sound-label');
+            const icon = document.getElementById('pyro-sound-icon');
+            const btn = document.getElementById('btn-pyro-sound');
+            if (appState.pyroSoundEnabled) {
+                label.textContent = 'SFX: ON';
+                icon.className = 'fa-solid fa-volume-high';
+                btn.classList.add('text-emerald-400');
+                btn.classList.remove('text-zinc-400');
+            } else {
+                label.textContent = 'SFX: OFF';
+                icon.className = 'fa-solid fa-volume-xmark';
+                btn.classList.remove('text-emerald-400');
+                btn.classList.add('text-zinc-400');
+            }
+        }
+
+        function getPyroAudioCtx() {
+            if (!pyroAudioCtx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) pyroAudioCtx = new AudioCtx();
+            }
+            if (pyroAudioCtx && pyroAudioCtx.state === 'suspended') {
+                pyroAudioCtx.resume();
+            }
+            return pyroAudioCtx;
+        }
+
+        // Synthesized realistic arena concussion boom, sharp pyro pop, and CO2 hiss
+        function playPyroSFX(type) {
+            if (!appState.pyroSoundEnabled) return;
+            const ctx = getPyroAudioCtx();
+            if (!ctx) return;
+
+            const now = ctx.currentTime;
+
+            if (type === 'boom') {
+                // Deep arena concussion thump + crackle burst
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(135, now);
+                osc.frequency.exponentialRampToValueAtTime(28, now + 0.55);
+
+                gain.gain.setValueAtTime(0.85, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.65);
+
+                // Filtered noise blast
+                createNoiseBurst(ctx, now, 0.7, 900, 0.65);
+            } else if (type === 'pop') {
+                // Sharp pyro cannon pop
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(240, now);
+                osc.frequency.exponentialRampToValueAtTime(45, now + 0.18);
+
+                gain.gain.setValueAtTime(0.65, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.22);
+
+                createNoiseBurst(ctx, now, 0.25, 1800, 0.55);
+            } else if (type === 'hiss') {
+                // CO2 Smoke jet hiss
+                createNoiseBurst(ctx, now, 3.2, 3200, 0.35, 'bandpass');
+            } else if (type === 'flame') {
+                // Whoosh flame roar
+                createNoiseBurst(ctx, now, 2.8, 450, 0.5, 'lowpass');
+            }
+        }
+
+        function createNoiseBurst(ctx, startTime, duration, freq, volume, filterType = 'lowpass') {
+            const bufferSize = Math.floor(ctx.sampleRate * duration);
+            const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.45));
+            }
+
+            const noise = ctx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = ctx.createBiquadFilter();
+            filter.type = filterType;
+            filter.frequency.setValueAtTime(freq, startTime);
+
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(volume, startTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(ctx.destination);
+            noise.start(startTime);
+        }
+
+        function triggerPyroFlash(color) {
+            const flash = document.getElementById('pyro-flash');
+            if (!flash) return;
+            flash.style.background = `radial-gradient(circle at 50% 75%, ${color}, transparent 75%)`;
+            flash.classList.remove('pyro-flash-trigger');
+            void flash.offsetWidth; // trigger reflow
+            flash.classList.add('pyro-flash-trigger');
+        }
+
+        function resizePyroCanvas() {
+            const canvas = document.getElementById('pyro-canvas');
+            const viewport = document.getElementById('arena-viewport');
+            if (!canvas || !viewport) return;
+            canvas.width = viewport.clientWidth;
+            canvas.height = viewport.clientHeight;
+        }
+
+        function resolveParticleColor(defaultColors) {
+            if (appState.pyroColor !== 'default') {
+                return appState.pyroColor;
+            }
+            return defaultColors[Math.floor(Math.random() * defaultColors.length)];
+        }
+
+        function spawnPyroBurst(type, originX, originY, options = {}) {
+            const canvas = document.getElementById('pyro-canvas');
+            if (!canvas) return;
+            if (canvas.width === 0) resizePyroCanvas();
+
+            const W = canvas.width;
+            const H = canvas.height;
+            const px = originX * W;
+            const py = originY * H;
+
+            if (type === 'flame') {
+                const count = options.count || 45;
+                for (let i = 0; i < count; i++) {
+                    pyroParticles.push({
+                        kind: 'flame',
+                        x: px + (Math.random() - 0.5) * 26,
+                        y: py,
+                        vx: (Math.random() - 0.5) * 1.8,
+                        vy: -(Math.random() * 6.5 + 4.5),
+                        size: Math.random() * 14 + 8,
+                        alpha: 1,
+                        decay: Math.random() * 0.014 + 0.011,
+                        color: resolveParticleColor(['#ffffff', '#fef08a', '#f97316', '#ef4444'])
+                    });
+                }
+            } else if (type === 'smoke') {
+                const count = options.count || 38;
+                for (let i = 0; i < count; i++) {
+                    pyroParticles.push({
+                        kind: 'smoke',
+                        x: px + (Math.random() - 0.5) * 18,
+                        y: py,
+                        vx: (Math.random() - 0.5) * 2.4 + (options.driftX || 0),
+                        vy: -(Math.random() * 5.2 + 3.0),
+                        size: Math.random() * 16 + 10,
+                        grow: Math.random() * 0.65 + 0.35,
+                        alpha: 0.68,
+                        decay: Math.random() * 0.007 + 0.0045,
+                        color: appState.pyroColor !== 'default' ? appState.pyroColor : '#e4e4e7'
+                    });
+                }
+            } else if (type === 'spark-stream') {
+                // Directional high-velocity sparks (used for Crossfire X-Pyro & Waterfall)
+                const count = options.count || 55;
+                const angle = options.angle ?? -Math.PI / 2;
+                const spread = options.spread ?? 0.25;
+                const speedBase = options.speed ?? 9;
+
+                for (let i = 0; i < count; i++) {
+                    const a = angle + (Math.random() - 0.5) * spread;
+                    const spd = speedBase * (0.7 + Math.random() * 0.6);
+                    pyroParticles.push({
+                        kind: 'spark',
+                        x: px,
+                        y: py,
+                        vx: Math.cos(a) * spd,
+                        vy: Math.sin(a) * spd,
+                        gravity: options.gravity ?? 0.18,
+                        size: Math.random() * 3 + 1.8,
+                        alpha: 1,
+                        decay: Math.random() * 0.02 + 0.014,
+                        color: resolveParticleColor(['#ffffff', '#fef08a', '#facc15', '#fb923c'])
+                    });
+                }
+            } else if (type === 'explosion') {
+                // Big concussion spark burst
+                const count = options.count || 90;
+                for (let i = 0; i < count; i++) {
+                    const a = Math.random() * Math.PI * 2;
+                    const spd = Math.random() * 11 + 2.5;
+                    pyroParticles.push({
+                        kind: 'spark',
+                        x: px,
+                        y: py,
+                        vx: Math.cos(a) * spd,
+                        vy: Math.sin(a) * spd - 2,
+                        gravity: 0.22,
+                        size: Math.random() * 3.5 + 2,
+                        alpha: 1,
+                        decay: Math.random() * 0.022 + 0.015,
+                        color: resolveParticleColor(['#ffffff', '#fef08a', '#facc15', '#f97316'])
+                    });
+                }
+            }
+
+            startPyroLoop();
+        }
+
+        function triggerPyro(preset) {
+            resizePyroCanvas();
+            const flashTint = appState.pyroColor !== 'default' ? appState.pyroColor : '#facc15';
+
+            if (preset === 'flames') {
+                // 4 Stage Flame Cannons flanking the entrance ramp (Extended burn duration)
+                playPyroSFX('flame');
+                triggerPyroFlash(appState.pyroColor !== 'default' ? appState.pyroColor : '#f97316');
+                const positions = [0.22, 0.34, 0.66, 0.78];
+                let waves = 0;
+                const interval = setInterval(() => {
+                    positions.forEach(posX => spawnPyroBurst('flame', posX, 0.86, { count: 22 }));
+                    waves++;
+                    if (waves >= 24) clearInterval(interval);
+                }, 115);
+
+            } else if (preset === 'smoke') {
+                // Pressurized CO2 Smoke Jets on both sides of the ramp (Extended cloud duration)
+                playPyroSFX('hiss');
+                let waves = 0;
+                const interval = setInterval(() => {
+                    spawnPyroBurst('smoke', 0.33, 0.87, { count: 16, driftX: -0.6 });
+                    spawnPyroBurst('smoke', 0.67, 0.87, { count: 16, driftX: 0.6 });
+                    spawnPyroBurst('smoke', 0.20, 0.87, { count: 12, driftX: -0.4 });
+                    spawnPyroBurst('smoke', 0.80, 0.87, { count: 12, driftX: 0.4 });
+                    waves++;
+                    if (waves >= 28) clearInterval(interval);
+                }, 115);
+
+            } else if (preset === 'crossfire') {
+                // Triple Criss-Crossing X-Pyro Streams + Outer Side Spark Fountains!
+                playPyroSFX('pop');
+                triggerPyroFlash(flashTint);
+                let waves = 0;
+                const interval = setInterval(() => {
+                    // 1. Center-Stage Wide X Cross
+                    spawnPyroBurst('spark-stream', 0.22, 0.85, { angle: -Math.PI * 0.27, spread: 0.14, speed: 12.5, count: 26 });
+                    spawnPyroBurst('spark-stream', 0.78, 0.85, { angle: -Math.PI * 0.73, spread: 0.14, speed: 12.5, count: 26 });
+                    // 2. Left-Side X Cross
+                    spawnPyroBurst('spark-stream', 0.12, 0.86, { angle: -Math.PI * 0.30, spread: 0.12, speed: 11, count: 20 });
+                    spawnPyroBurst('spark-stream', 0.38, 0.86, { angle: -Math.PI * 0.70, spread: 0.12, speed: 11, count: 20 });
+                    // 3. Right-Side X Cross
+                    spawnPyroBurst('spark-stream', 0.62, 0.86, { angle: -Math.PI * 0.30, spread: 0.12, speed: 11, count: 20 });
+                    spawnPyroBurst('spark-stream', 0.88, 0.86, { angle: -Math.PI * 0.70, spread: 0.12, speed: 11, count: 20 });
+                    // 4. Vertical Spark Fountains Flanking Both Outer Sides
+                    spawnPyroBurst('spark-stream', 0.08, 0.87, { angle: -Math.PI * 0.5, spread: 0.18, speed: 10.5, count: 18 });
+                    spawnPyroBurst('spark-stream', 0.92, 0.87, { angle: -Math.PI * 0.5, spread: 0.18, speed: 10.5, count: 18 });
+                    waves++;
+                    if (waves >= 11) clearInterval(interval);
+                }, 95);
+
+            } else if (preset === 'boom') {
+                // Extended Multi-Wave Stage & Side Concussion Booms
+                const boomWaves = [
+                    { delay: 0, flash: '#ffffff', points: [{ x: 0.15, y: 0.65, count: 110 }, { x: 0.85, y: 0.65, count: 110 }] },
+                    { delay: 240, flash: flashTint, points: [{ x: 0.26, y: 0.56, count: 120 }, { x: 0.74, y: 0.56, count: 120 }] },
+                    { delay: 520, flash: '#ffffff', points: [{ x: 0.12, y: 0.48, count: 115 }, { x: 0.50, y: 0.50, count: 145 }, { x: 0.88, y: 0.48, count: 115 }] },
+                    { delay: 850, flash: flashTint, points: [{ x: 0.18, y: 0.58, count: 120 }, { x: 0.82, y: 0.58, count: 120 }] },
+                    { delay: 1180, flash: '#ffffff', points: [{ x: 0.10, y: 0.40, count: 110 }, { x: 0.34, y: 0.45, count: 120 }, { x: 0.66, y: 0.45, count: 120 }, { x: 0.90, y: 0.40, count: 110 }] }
+                ];
+                boomWaves.forEach(wave => {
+                    setTimeout(() => {
+                        playPyroSFX('boom');
+                        triggerPyroFlash(wave.flash);
+                        wave.points.forEach(pt => spawnPyroBurst('explosion', pt.x, pt.y, { count: pt.count }));
+                    }, wave.delay);
+                });
+
+            } else if (preset === 'waterfall') {
+                // Overhead Truss Cascading Spark Waterfall (Extended curtain duration)
+                playPyroSFX('hiss');
+                let waves = 0;
+                const interval = setInterval(() => {
+                    for (let x = 0.15; x <= 0.85; x += 0.07) {
+                        spawnPyroBurst('spark-stream', x, 0.06, { angle: Math.PI / 2, spread: 0.15, speed: 4.5, gravity: 0.14, count: 8 });
+                    }
+                    waves++;
+                    if (waves >= 36) clearInterval(interval);
+                }, 105);
+
+            } else if (preset === 'pops') {
+                // Extended 8-Step Rapid-Fire Pyro Pops Marching Down the Entrance Ramp
+                const rampPairs = [
+                    { y: 0.80, spreadX: 0.16 },
+                    { y: 0.825, spreadX: 0.17 },
+                    { y: 0.85, spreadX: 0.18 },
+                    { y: 0.875, spreadX: 0.19 },
+                    { y: 0.90, spreadX: 0.20 },
+                    { y: 0.925, spreadX: 0.21 },
+                    { y: 0.95, spreadX: 0.22 },
+                    { y: 0.975, spreadX: 0.23 }
+                ];
+                rampPairs.forEach((step, idx) => {
+                    setTimeout(() => {
+                        playPyroSFX('pop');
+                        triggerPyroFlash(flashTint);
+                        spawnPyroBurst('spark-stream', 0.5 - step.spreadX, step.y, { angle: -Math.PI / 2, spread: 0.22, speed: 10.5, count: 36 });
+                        spawnPyroBurst('spark-stream', 0.5 + step.spreadX, step.y, { angle: -Math.PI / 2, spread: 0.22, speed: 10.5, count: 36 });
+                    }, idx * 165);
+                });
+
+            } else if (preset === 'finale') {
+                // 8.5-Second WrestleMania Mega Finale: Nonstop Multi-Boom Barrage, Triple Crossfire, Flames, Waterfall & Pops!
+                triggerPyro('crossfire');
+                triggerPyro('flames');
+                triggerPyro('waterfall');
+                triggerPyro('pops');
+
+                // Wave 1 (0.3s): Heavy Opening 4-Point Stadium Booms
+                setTimeout(() => {
+                    playPyroSFX('boom');
+                    triggerPyroFlash('#ffffff');
+                    spawnPyroBurst('explosion', 0.16, 0.58, { count: 110 });
+                    spawnPyroBurst('explosion', 0.36, 0.48, { count: 115 });
+                    spawnPyroBurst('explosion', 0.64, 0.48, { count: 115 });
+                    spawnPyroBurst('explosion', 0.84, 0.58, { count: 110 });
+                }, 300);
+
+                // Wave 2 (1.4s): Mid-Air Triple Fireworks + Side Booms
+                setTimeout(() => {
+                    playPyroSFX('boom');
+                    triggerPyroFlash(flashTint);
+                    spawnPyroBurst('explosion', 0.20, 0.32, { count: 115 });
+                    spawnPyroBurst('explosion', 0.50, 0.26, { count: 135 });
+                    spawnPyroBurst('explosion', 0.80, 0.32, { count: 115 });
+                }, 1400);
+
+                // Wave 3 (2.6s): Second Triple Crossfire X-Pyro + Rapid Pops + Twin Booms
+                setTimeout(() => {
+                    triggerPyro('crossfire');
+                    triggerPyro('pops');
+                    playPyroSFX('boom');
+                    triggerPyroFlash('#ffffff');
+                    spawnPyroBurst('explosion', 0.14, 0.45, { count: 115 });
+                    spawnPyroBurst('explosion', 0.86, 0.45, { count: 115 });
+                }, 2600);
+
+                // Wave 4 (3.9s): Fresh Flame Pillars + Waterfall + 4 Simultaneous Sky Booms
+                setTimeout(() => {
+                    triggerPyro('flames');
+                    triggerPyro('waterfall');
+                    playPyroSFX('boom');
+                    triggerPyroFlash(flashTint);
+                    spawnPyroBurst('explosion', 0.18, 0.28, { count: 110 });
+                    spawnPyroBurst('explosion', 0.38, 0.36, { count: 115 });
+                    spawnPyroBurst('explosion', 0.62, 0.36, { count: 115 });
+                    spawnPyroBurst('explosion', 0.82, 0.28, { count: 110 });
+                }, 3900);
+
+                // Wave 5 (5.2s): Rapid-Fire Sky & Side Boom Volley
+                const rapidVolley = [
+                    { delay: 5200, x: 0.14, y: 0.35 },
+                    { delay: 5450, x: 0.86, y: 0.35 },
+                    { delay: 5700, x: 0.30, y: 0.24 },
+                    { delay: 5950, x: 0.70, y: 0.24 },
+                    { delay: 6200, x: 0.50, y: 0.20 },
+                    { delay: 6450, x: 0.22, y: 0.48 },
+                    { delay: 6700, x: 0.78, y: 0.48 }
+                ];
+                rapidVolley.forEach(shell => {
+                    setTimeout(() => {
+                        playPyroSFX('boom');
+                        triggerPyroFlash(flashTint);
+                        spawnPyroBurst('explosion', shell.x, shell.y, { count: 105 });
+                    }, shell.delay);
+                });
+
+                // Wave 6 (7.2s): Grand Climax 5-Point Stadium Explosion + Crossfire Finale
+                setTimeout(() => {
+                    triggerPyro('crossfire');
+                    triggerPyro('pops');
+                    playPyroSFX('boom');
+                    triggerPyroFlash('#ffffff');
+                    spawnPyroBurst('explosion', 0.12, 0.48, { count: 120 });
+                    spawnPyroBurst('explosion', 0.30, 0.36, { count: 130 });
+                    spawnPyroBurst('explosion', 0.50, 0.26, { count: 160 });
+                    spawnPyroBurst('explosion', 0.70, 0.36, { count: 130 });
+                    spawnPyroBurst('explosion', 0.88, 0.48, { count: 120 });
+                }, 7200);
+
+                // Wave 7 (7.8s): Final Aftershock Twin Side Booms
+                setTimeout(() => {
+                    playPyroSFX('boom');
+                    triggerPyroFlash('#ffffff');
+                    spawnPyroBurst('explosion', 0.24, 0.42, { count: 130 });
+                    spawnPyroBurst('explosion', 0.76, 0.42, { count: 130 });
+                }, 7800);
+            }
+        }
+
+        function startPyroLoop() {
+            if (pyroAnimFrame) return;
+            const canvas = document.getElementById('pyro-canvas');
+            const ctx = canvas.getContext('2d');
+
+            const renderFrame = () => {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                for (let i = pyroParticles.length - 1; i >= 0; i--) {
+                    const p = pyroParticles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.alpha -= p.decay;
+
+                    if (p.kind === 'spark') {
+                        p.vy += p.gravity;
+                        ctx.save();
+                        ctx.globalAlpha = Math.max(0, p.alpha);
+                        ctx.fillStyle = p.color;
+                        ctx.shadowBlur = 10;
+                        ctx.shadowColor = p.color;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    } else if (p.kind === 'flame') {
+                        p.size *= 0.96;
+                        ctx.save();
+                        ctx.globalCompositeOperation = 'lighter';
+                        ctx.globalAlpha = Math.max(0, p.alpha);
+                        const grad = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.size);
+                        grad.addColorStop(0, '#ffffff');
+                        grad.addColorStop(0.4, p.color);
+                        grad.addColorStop(1, 'transparent');
+                        ctx.fillStyle = grad;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    } else if (p.kind === 'smoke') {
+                        p.size += p.grow;
+                        p.vx *= 0.98;
+                        ctx.save();
+                        ctx.globalAlpha = Math.max(0, p.alpha);
+                        const grad = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, p.size);
+                        grad.addColorStop(0, p.color);
+                        grad.addColorStop(1, 'transparent');
+                        ctx.fillStyle = grad;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+
+                    if (p.alpha <= 0) {
+                        pyroParticles.splice(i, 1);
+                    }
+                }
+
+                if (pyroParticles.length > 0) {
+                    pyroAnimFrame = requestAnimationFrame(renderFrame);
+                } else {
+                    pyroAnimFrame = null;
+                }
+            };
+
+            pyroAnimFrame = requestAnimationFrame(renderFrame);
+        }
+
         // Initialize UI on Load
         window.addEventListener('DOMContentLoaded', () => {
             initPresetButtons();
+            resizePyroCanvas();
             if (window.YT && window.YT.Player) {
                 appState.ytApiReady = true;
                 renderStageScreens();
             }
         });
 
-        // Keep edge-to-edge video scaling accurate on window resize or fullscreen
-        window.addEventListener('resize', refitAllIframes);
+        // Keep edge-to-edge video scaling & pyro canvas accurate on window resize or fullscreen
+        window.addEventListener('resize', () => {
+            refitAllIframes();
+            resizePyroCanvas();
+        });
     </script>
+</body>
+</html>
 </body>
 </html>
