@@ -68,6 +68,76 @@
             );
             border-left: 2px solid #3f3f46;
             border-right: 2px solid #3f3f46;
+        }<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WWE Stage & Titantron Simulator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Oswald for Wrestling Broadcast Feel -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #09090b;
+            color: #f4f4f5;
+            overflow-x: hidden;
+        }
+        .font-broadcast {
+            font-family: 'Oswald', sans-serif;
+            letter-spacing: 0.05em;
+        }
+        /* Arena lighting & floor perspective */
+        .arena-stage-container {
+            background: radial-gradient(circle at 50% 25%, #1e1b4b 0%, #09090b 75%);
+            box-shadow: inset 0 0 90px rgba(0,0,0,0.95);
+            position: relative;
+            overflow: hidden;
+            perspective: 1100px;
+        }
+        .arena-floor {
+            background: linear-gradient(180deg, rgba(15,23,42,0.95) 0%, rgba(2,6,23,1) 100%);
+            border-top: 2px solid rgba(255,255,255,0.15);
+            box-shadow: 0 -15px 40px rgba(59, 130, 246, 0.2);
+        }
+        /* Steel Truss Scaffolding */
+        .truss-beam-horizontal {
+            background-image: repeating-linear-gradient(
+                45deg,
+                rgba(63, 63, 70, 0.65) 0px,
+                rgba(63, 63, 70, 0.65) 3px,
+                transparent 3px,
+                transparent 12px
+            ), repeating-linear-gradient(
+                -45deg,
+                rgba(63, 63, 70, 0.65) 0px,
+                rgba(63, 63, 70, 0.65) 3px,
+                transparent 3px,
+                transparent 12px
+            );
+            border-top: 3px solid #52525b;
+            border-bottom: 3px solid #3f3f46;
+        }
+        .truss-pillar-vertical {
+            background-image: repeating-linear-gradient(
+                45deg,
+                rgba(39, 39, 42, 0.75) 0px,
+                rgba(39, 39, 42, 0.75) 2px,
+                transparent 2px,
+                transparent 10px
+            ), repeating-linear-gradient(
+                -45deg,
+                rgba(39, 39, 42, 0.75) 0px,
+                rgba(39, 39, 42, 0.75) 2px,
+                transparent 2px,
+                transparent 10px
+            );
+            border-left: 2px solid #3f3f46;
+            border-right: 2px solid #3f3f46;
         }
         /* Screen Styling & 3D Depth */
         .led-screen {
@@ -185,15 +255,19 @@
             width: 100%;
             height: 100%;
             position: relative;
+            overflow: hidden;
             pointer-events: auto;
         }
         .builder-mode .screen-iframe-wrapper {
             pointer-events: none;
         }
         .screen-iframe-wrapper iframe {
+            position: absolute;
+            top: 50%;
+            left: 50%;
             width: 100%;
             height: 100%;
-            object-fit: cover;
+            transform: translate(-50%, -50%);
             border: none;
         }
         /* Spotlight Beams */
@@ -289,6 +363,9 @@
                     </button>
                     <button onclick="restartAllVideos()" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 font-semibold py-2 px-3 rounded-lg text-xs sm:text-sm transition flex items-center justify-center gap-1.5" title="Restart From 0:00">
                         <i class="fa-solid fa-rotate-left"></i>
+                    </button>
+                    <button id="btn-toggle-fill" onclick="toggleVideoFillMode()" class="bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-zinc-700 font-semibold py-2 px-3 rounded-lg text-xs sm:text-sm transition flex items-center justify-center gap-1.5 whitespace-nowrap" title="Scale YouTube video to fill wide/tall screens edge-to-edge without black bars">
+                        <i class="fa-solid fa-up-right-and-down-left-from-center"></i> <span id="fill-mode-label">Crop Fill: ON</span>
                     </button>
                 </div>
             </div>
@@ -654,7 +731,8 @@
             ytApiReady: false,
             players: {}, // Map of screenId -> YT.Player instance
             strobeColor: '#ef4444',
-            strobesActive: false
+            strobesActive: false,
+            cropFillMode: true // Automatically scales 16:9 YouTube embeds to fill wide/tall LED strips edge-to-edge
         };
 
         // ==========================================
@@ -789,6 +867,9 @@
 
                 container.appendChild(screenEl);
 
+                // Apply initial edge-to-edge aspect fill calculation
+                fitIframeToScreenBox(screenEl);
+
                 // Determine if this specific screen should carry the audio
                 // Only the FIRST Titantron gets unmuted audio so multiple Titantrons don't echo
                 let shouldHaveAudio = false;
@@ -800,18 +881,72 @@
                 const videoIdToLoad = isTitantron ? appState.titantronVideoId : appState.minitronVideoId;
 
                 if (appState.ytApiReady && videoIdToLoad) {
-                    createYTPlayer(playerTargetId, scr.id, videoIdToLoad, shouldHaveAudio);
+                    createYTPlayer(playerTargetId, scr.id, videoIdToLoad, shouldHaveAudio, screenEl);
                 }
             });
         }
 
-        function createYTPlayer(elementId, screenId, videoId, withAudio) {
+        // Calculates exact scale needed so a 16:9 YouTube player completely fills any wide ribbon, apron, or tall pillar without black bars
+        function fitIframeToScreenBox(screenEl) {
+            if (!screenEl) return;
+            const iframe = screenEl.querySelector('iframe, div[id^="yt-player-"]');
+            if (!iframe) return;
+
+            if (!appState.cropFillMode) {
+                iframe.style.width = '100%';
+                iframe.style.height = '100%';
+                return;
+            }
+
+            const rect = screenEl.getBoundingClientRect();
+            const boxW = rect.width || 160;
+            const boxH = rect.height || 90;
+            const boxRatio = boxW / boxH;
+            const videoRatio = 16 / 9;
+
+            // Overscan slightly (+6%) to eliminate YouTube's inner edge padding/vignette
+            if (boxRatio > videoRatio) {
+                // Wide screen (e.g., Minitron apron or top header ribbon): match width, expand height proportionally
+                const targetHeight = (boxW / videoRatio) * 1.06;
+                iframe.style.width = `${boxW * 1.06}px`;
+                iframe.style.height = `${targetHeight}px`;
+            } else {
+                // Tall/narrow screen (e.g., Side Pillar Tron): match height, expand width proportionally
+                const targetWidth = (boxH * videoRatio) * 1.06;
+                iframe.style.width = `${targetWidth}px`;
+                iframe.style.height = `${boxH * 1.06}px`;
+            }
+        }
+
+        function refitAllIframes() {
+            document.querySelectorAll('.led-screen').forEach(screenEl => fitIframeToScreenBox(screenEl));
+        }
+
+        function toggleVideoFillMode() {
+            appState.cropFillMode = !appState.cropFillMode;
+            const label = document.getElementById('fill-mode-label');
+            const btn = document.getElementById('btn-toggle-fill');
+            if (appState.cropFillMode) {
+                label.textContent = 'Crop Fill: ON';
+                btn.classList.add('text-amber-300');
+                btn.classList.remove('text-zinc-300');
+                showToast('Crop Fill ON: Videos now scale edge-to-edge to eliminate black bars!', 'success');
+            } else {
+                label.textContent = 'Crop Fill: OFF';
+                btn.classList.remove('text-amber-300');
+                btn.classList.add('text-zinc-300');
+                showToast('Crop Fill OFF: Showing original 16:9 video frame.', 'info');
+            }
+            refitAllIframes();
+        }
+
+        function createYTPlayer(elementId, screenId, videoId, withAudio, screenEl) {
             try {
                 appState.players[screenId] = new YT.Player(elementId, {
                     videoId: videoId,
                     playerVars: {
                         autoplay: 0,
-                        controls: 1,
+                        controls: appState.cropFillMode ? 0 : 1,
                         rel: 0,
                         modestbranding: 1,
                         loop: 1,
@@ -820,6 +955,7 @@
                     },
                     events: {
                         onReady: (event) => {
+                            fitIframeToScreenBox(screenEl);
                             if (withAudio) {
                                 event.target.unMute();
                                 event.target.setVolume(100);
@@ -1117,6 +1253,7 @@
                     screenObj.h = Math.max(6, Math.min(86 - screenObj.y, startH + deltaYPercent));
                     screenEl.style.width = `${screenObj.w}%`;
                     screenEl.style.height = `${screenObj.h}%`;
+                    fitIframeToScreenBox(screenEl);
                     document.getElementById('prop-width').value = Math.round(screenObj.w);
                     document.getElementById('prop-height').value = Math.round(screenObj.h);
                 }
@@ -1193,6 +1330,9 @@
                 renderStageScreens();
             }
         });
+
+        // Keep edge-to-edge video scaling accurate on window resize or fullscreen
+        window.addEventListener('resize', refitAllIframes);
     </script>
 </body>
 </html>
